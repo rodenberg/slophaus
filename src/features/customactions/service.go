@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"slophaus/src/domain"
 	"slophaus/src/shared/database"
 	"slophaus/src/shared/failures"
+	"slophaus/src/shared/process"
 )
 
 const (
@@ -232,13 +234,11 @@ func (service *Service) Run(ctx context.Context, actionID string, selection doma
 		label := askPattern.FindStringSubmatch(match)[1]
 		return shellQuote(selection.Answers[label])
 	})
-	interpreter := action.Interpreter
-	if interpreter == "" {
-		interpreter = "/bin/sh"
-	}
 	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, interpreter, "-c", script)
+	interpreter, arguments := shellCommand(action.Interpreter, script)
+	command := exec.CommandContext(ctx, interpreter, arguments...)
+	process.HideConsoleWindow(command)
 	command.Dir = path
 	command.Env = os.Environ()
 	for name, value := range variables {
@@ -256,6 +256,27 @@ func (service *Service) Run(ctx context.Context, actionID string, selection doma
 		return result, failures.Wrap(failures.KindExecutableMissing, "could not run "+interpreter, runErr)
 	}
 	return result, nil
+}
+
+// shellCommand returns the program and arguments that run a script: the
+// chosen interpreter, else sh on macOS and Linux and PowerShell on Windows.
+// Variables are passed in the environment on every system.
+func shellCommand(interpreter string, script string) (string, []string) {
+	if interpreter == "" {
+		if runtime.GOOS == "windows" {
+			interpreter = "powershell.exe"
+		} else {
+			interpreter = "/bin/sh"
+		}
+	}
+	base := strings.ToLower(filepath.Base(interpreter))
+	switch {
+	case strings.HasPrefix(base, "powershell") || strings.HasPrefix(base, "pwsh"):
+		return interpreter, []string{"-NoProfile", "-NonInteractive", "-Command", script}
+	case base == "cmd" || base == "cmd.exe":
+		return interpreter, []string{"/C", script}
+	}
+	return interpreter, []string{"-c", script}
 }
 
 func shellQuote(value string) string {

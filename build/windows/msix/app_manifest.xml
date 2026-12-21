@@ -16,7 +16,7 @@
   <Properties>
     <DisplayName>slophaus</DisplayName>
     <PublisherDisplayName>rodenberg</PublisherDisplayName>
-    <Description>Local-first cockpit for coding agents</Description>
+    <Description>A desktop Git client</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   
@@ -32,7 +32,7 @@
     <Application Id="app.slophaus.desktop" Executable="slophaus" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="slophaus"
-        Description="Local-first cockpit for coding agents"
+        Description="A desktop Git client"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

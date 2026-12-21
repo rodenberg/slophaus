@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { Reference, Remote, Stash, Worktree } from '@backend/domain';
 import { Service as EditorsService } from '@backend/features/editors';
 import { Service as ReferencesService } from '@backend/features/references';
@@ -387,7 +388,7 @@ export class SidebarMenus {
         run: () => void this.workspace.add(worktree.path),
       },
       {
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         icon: 'finder',
         run: () => void EditorsService.Reveal(worktree.path),
       },

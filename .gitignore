@@ -103,3 +103,6 @@ go.work.sum
 .claude
 .codex
 
+
+# Windows build leftovers
+wails_windows_*.syso

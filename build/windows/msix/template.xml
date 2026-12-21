@@ -18,7 +18,7 @@
         PublisherName="CN=rodenberg"
         PublisherDisplayName="rodenberg"
         Version="0.1.0.0"
-        PackageDescription="Local-first cockpit for coding agents">
+        PackageDescription="A desktop Git client">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
@@ -26,7 +26,7 @@
         <Applications>
             <Application
                 Id="app.slophaus.desktop"
-                Description="Local-first cockpit for coding agents"
+                Description="A desktop Git client"
                 DisplayName="slophaus"
                 ExecutableName="slophaus"
                 EntryPoint="Windows.FullTrustApplication">
@@ -43,7 +43,7 @@
             <Framework>false</Framework>
             <DisplayName>slophaus</DisplayName>
             <PublisherDisplayName>rodenberg</PublisherDisplayName>
-            <Description>Local-first cockpit for coding agents</Description>
+            <Description>A desktop Git client</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>

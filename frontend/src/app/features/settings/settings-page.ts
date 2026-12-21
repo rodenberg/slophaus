@@ -1,4 +1,5 @@
 import { Component, computed, inject, output, signal } from '@angular/core';
+import { TRASH } from '@core/runtime/desktop-host';
 import { FormsModule } from '@angular/forms';
 import type { CustomAction } from '@backend/domain';
 import { ApplicationService } from '@backend/app';
@@ -64,6 +65,7 @@ export class SettingsPage {
   protected readonly registry = inject(CommandRegistry);
   private readonly operations = inject(OperationsStore);
   protected readonly sections = SECTIONS;
+  protected readonly trash = TRASH;
   protected readonly accents = ACCENTS;
   protected readonly section = signal<Section>('general');
   protected readonly search = signal('');

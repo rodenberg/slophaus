@@ -132,7 +132,7 @@ func diffArguments(source Source, options Options) ([]string, bool) {
 	case "staged":
 		return append(append(base, "--cached"), paths...), false
 	case "untracked":
-		return append(base, "--no-index", "--", os.DevNull, source.Path), true
+		return append(base, "--no-index", "--", "/dev/null", source.Path), true
 	case "commit", "between":
 		from := source.From
 		if from == "" {

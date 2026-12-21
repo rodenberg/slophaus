@@ -25,3 +25,9 @@ export function onMacOS(): boolean {
 export function onWindows(): boolean {
   return /Windows/.test(navigator.userAgent);
 }
+
+/** The file manager's name, for "Show in …" labels. */
+export const FILE_MANAGER = onWindows() ? 'Explorer' : onMacOS() ? 'Finder' : 'Files';
+
+/** The trash's name: the Recycle Bin on Windows. */
+export const TRASH = onWindows() ? 'Recycle Bin' : 'Trash';

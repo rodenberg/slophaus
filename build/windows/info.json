@@ -8,10 +8,10 @@
 			"FileVersion": "0.1.0",
 			"ProductVersion": "0.1.0",
 			"CompanyName": "rodenberg",
-			"FileDescription": "Local-first cockpit for coding agents",
+			"FileDescription": "A desktop Git client",
 			"LegalCopyright": "(c) 2026, rodenberg",
-			"ProductName": "slophaus",
-			"Comments": "https://github.com/slophaus/slophaus"
+			"ProductName": "Slophaus",
+			"Comments": "A desktop Git client"
 		}
 	}
 }
