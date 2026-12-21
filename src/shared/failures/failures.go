@@ -51,6 +51,8 @@ const (
 type Failure struct {
 	Kind    Kind   `json:"kind"`
 	Message string `json:"message"`
+	// Details holds what git printed, cleaned up, for the "Details" view.
+	Details string `json:"details,omitempty"`
 	cause   error
 }
 

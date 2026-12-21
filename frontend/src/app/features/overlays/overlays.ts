@@ -3,6 +3,7 @@ import { DialogStore } from '@core/dialogs/dialog-store';
 import { OperationsStore } from '@core/operations/operations-store';
 import { ContextMenu } from './context-menu';
 import { CredentialPrompt } from './credential-prompt';
+import { FailureDetails } from './failure-details';
 import { TextQuestionDialog } from './text-question';
 import { DialogFrame } from '@shared/dialog-frame';
 import { Icon } from '@shared/icon';
@@ -11,10 +12,11 @@ import { Icon } from '@shared/icon';
  * credential prompts, over everything else. */
 @Component({
   selector: 'app-overlays',
-  imports: [ContextMenu, CredentialPrompt, TextQuestionDialog, DialogFrame, Icon],
+  imports: [ContextMenu, CredentialPrompt, FailureDetails, TextQuestionDialog, DialogFrame, Icon],
   template: `
     <app-context-menu />
     <app-credential-prompt />
+    <app-failure-details />
     @if (dialogs.question()) {
       <app-text-question />
     }
@@ -53,8 +55,18 @@ import { Icon } from '@shared/icon';
             [size]="18"
           />
           <div class="text">
-            <strong>{{ toast.title }}</strong>
+            <strong
+              >{{ toast.title }}
+              @if (toast.count > 1) {
+                <span class="count">×{{ toast.count }}</span>
+              }
+            </strong>
             <span>{{ toast.message }}</span>
+            @if (toast.details) {
+              <button type="button" class="link" (click)="operations.showDetails(toast)">
+                Details
+              </button>
+            }
           </div>
           @if (toast.action; as action) {
             <button
@@ -135,6 +147,21 @@ import { Icon } from '@shared/icon';
     }
     .text strong {
       color: var(--color-text-strong);
+    }
+    .count {
+      margin-left: 4px;
+      color: var(--color-text-subtle);
+      font-weight: normal;
+    }
+    .link {
+      align-self: flex-start;
+      margin-top: 2px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--color-accent);
+      cursor: pointer;
+      font: inherit;
     }
     .close {
       border: none;

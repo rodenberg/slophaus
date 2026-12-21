@@ -193,7 +193,7 @@ func (queue *Queue) runCommand(ctx context.Context, path string, operation *doma
 		invocation.InactivityTimeout = queue.configuration.NetworkTimeout()
 	}
 	result, err := runner.Execute(ctx, invocation)
-	output := strings.TrimSpace(result.ErrorOutput + "\n" + result.Output)
+	output := CleanOutput(result.ErrorOutput + "\n" + result.Output)
 	if len(output) > maximumLoggedOutput {
 		output = output[:maximumLoggedOutput] + "\n[output cut]"
 	}

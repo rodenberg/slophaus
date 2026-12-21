@@ -45,16 +45,130 @@ func Classify(err error, title string) *failures.Failure {
 	if !ok {
 		return failures.Wrap(failures.KindGitFailed, title+" failed: "+err.Error(), err)
 	}
-	reason := commandError.Reason()
+	reason := Describe(commandError.Output)
+	if reason == "" {
+		reason = commandError.Reason()
+	}
 	if reason == "" {
 		reason = "git exited with code " + itoa(commandError.ExitCode)
 	}
+	kind := failures.KindGitFailed
 	for _, rule := range classification {
 		if rule.pattern.MatchString(commandError.Output) {
-			return failures.Wrap(rule.kind, reason, err)
+			kind = rule.kind
+			break
 		}
 	}
-	return failures.Wrap(failures.KindGitFailed, reason, err)
+	failure = failures.Wrap(kind, MaskSecrets(reason), err)
+	failure.Details = MaskSecrets(CleanOutput(commandError.Output))
+	if len(failure.Details) > maximumDetails {
+		failure.Details = failure.Details[:maximumDetails] + "\n[output cut]"
+	}
+	return failure
+}
+
+const maximumDetails = 16 * 1024
+
+// CleanOutput turns git's raw output into what a terminal would end up
+// showing: progress lines redrawn with carriage returns keep only their last
+// state, and padding at line ends is dropped.
+func CleanOutput(output string) string {
+	lines := strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n")
+	cleaned := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if index := strings.LastIndex(strings.TrimRight(line, "\r"), "\r"); index >= 0 {
+			line = line[index+1:]
+		}
+		line = strings.TrimRight(line, " \t\r")
+		if line == "" && len(cleaned) > 0 && cleaned[len(cleaned)-1] == "" {
+			continue
+		}
+		cleaned = append(cleaned, line)
+	}
+	return strings.TrimSpace(strings.Join(cleaned, "\n"))
+}
+
+var (
+	pushProtection  = regexp.MustCompile(`(?i)push cannot contain secrets|GH009|GH013.*secret`)
+	secretType      = regexp.MustCompile(`(?m)^remote:\s*[—-]{2}\s+(.+?)\s+[—-]{3,}\s*$`)
+	secretPath      = regexp.MustCompile(`(?m)^remote:\s*path:\s*(\S+)`)
+	secretCommit    = regexp.MustCompile(`(?m)^remote:\s*-?\s*commit:\s*([0-9a-f]{7,40})`)
+	porcelainReject = regexp.MustCompile(`(?m)^!\s+\S*?:(\S+)\s+\[(?:remote )?rejected\]\s+\((.+)\)\s*$`)
+	humanReject     = regexp.MustCompile(`(?m)^\s*!\s+\[(?:remote )?rejected\]\s+\S+\s+->\s+(\S+)\s+\((.+)\)\s*$`)
+	remoteError     = regexp.MustCompile(`(?m)^remote:\s*((?:error|fatal|GitLab|ERROR):?\s*.+?)\s*$`)
+)
+
+// Describe explains in plain words why a command failed when git's output
+// says more than its last error line, as a push refused by the server does.
+// It returns "" when it has nothing better than git's own reason.
+func Describe(output string) string {
+	if pushProtection.MatchString(output) {
+		return describePushProtection(output)
+	}
+	branch, why := "", ""
+	if match := porcelainReject.FindStringSubmatch(output); match != nil {
+		branch, why = match[1], match[2]
+	} else if match := humanReject.FindStringSubmatch(output); match != nil {
+		branch, why = match[1], match[2]
+	}
+	branch = strings.TrimPrefix(branch, "refs/heads/")
+	said := ""
+	if match := remoteError.FindStringSubmatch(output); match != nil {
+		said = strings.TrimPrefix(strings.TrimPrefix(match[1], "error: "), "fatal: ")
+	}
+	switch {
+	case why == "fetch first" || why == "non-fast-forward":
+		return "The remote has commits on " + branch + " that you don't have yet. Pull, then push again."
+	case why == "stale info":
+		return "The remote " + branch + " changed since your last fetch. Fetch, then try again."
+	case why != "" && said != "":
+		return "The remote rejected " + branch + " (" + why + "): " + said
+	case why != "":
+		return "The remote rejected " + branch + ": " + why + "."
+	case said != "":
+		return "The remote said: " + said
+	}
+	return ""
+}
+
+func describePushProtection(output string) string {
+	kinds := uniqueMatches(secretType, output)
+	paths := uniqueMatches(secretPath, output)
+	commits := uniqueMatches(secretCommit, output)
+	message := "GitHub blocked the push because it contains a secret"
+	if len(kinds) > 0 {
+		message += " (" + strings.Join(kinds, ", ") + ")"
+	}
+	if len(paths) > 0 {
+		message += " in " + strings.Join(limit(paths, 3), ", ")
+	}
+	if len(commits) > 0 {
+		short := make([]string, len(commits))
+		for index, commit := range commits {
+			short[index] = commit[:min(7, len(commit))]
+		}
+		message += ", commit " + strings.Join(limit(short, 3), ", ")
+	}
+	return message + ". Remove it from those commits and push again, or if it is not a real secret, allow it with the link in the details."
+}
+
+func uniqueMatches(pattern *regexp.Regexp, text string) []string {
+	var values []string
+	seen := map[string]bool{}
+	for _, match := range pattern.FindAllStringSubmatch(text, -1) {
+		if value := strings.TrimSpace(match[1]); value != "" && !seen[value] {
+			seen[value] = true
+			values = append(values, value)
+		}
+	}
+	return values
+}
+
+func limit(values []string, count int) []string {
+	if len(values) <= count {
+		return values
+	}
+	return append(values[:count:count], "and "+itoa(len(values)-count)+" more")
 }
 
 func itoa(value int) string {

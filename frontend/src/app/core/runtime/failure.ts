@@ -32,6 +32,8 @@ export type FailureKind =
 export interface Failure {
   kind: FailureKind;
   message: string;
+  /** What git printed, for the Details view. */
+  details?: string;
 }
 
 /**
@@ -43,7 +45,11 @@ export function readFailure(error: unknown): Failure {
   try {
     const parsed = JSON.parse(message) as Partial<Failure>;
     if (typeof parsed.message === 'string' && typeof parsed.kind === 'string') {
-      return { kind: parsed.kind as FailureKind, message: parsed.message };
+      return {
+        kind: parsed.kind as FailureKind,
+        message: parsed.message,
+        details: typeof parsed.details === 'string' ? parsed.details : undefined,
+      };
     }
   } catch {
     // Not a typed failure.
