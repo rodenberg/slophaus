@@ -25,6 +25,7 @@ import (
 	"slophaus/src/features/remotes"
 	"slophaus/src/features/repositories"
 	"slophaus/src/features/safety"
+	"slophaus/src/features/secretscan"
 	"slophaus/src/features/settings"
 	"slophaus/src/features/stashes"
 	"slophaus/src/features/synchronization"
@@ -74,6 +75,7 @@ type services struct {
 	Worktrees       *worktrees.Service
 	Patches         *patches.Service
 	CustomActions   *customactions.Service
+	SecretScan      *secretscan.Service
 	Editors         *editors.Service
 	Themes          *themes.Service
 	Dialogs         *windowing.Dialogs
@@ -164,6 +166,7 @@ func newServices() (*services, error) {
 		Worktrees:       worktrees.NewService(queue, settingsStore),
 		Patches:         patches.NewService(queue),
 		CustomActions:   customactions.NewService(paths.CustomActionsFile(), connection, locator),
+		SecretScan:      secretscan.NewService(queue),
 		Editors:         editors.NewService(),
 		Themes:          themes.NewService(themes.NewRegistry(paths.ThemesDirectory(), bus)),
 	}
@@ -217,6 +220,7 @@ func (services *services) boundServices() []application.Service {
 		application.NewService(services.Worktrees),
 		application.NewService(services.Patches),
 		application.NewService(services.CustomActions),
+		application.NewService(services.SecretScan),
 		application.NewService(services.Editors),
 		application.NewService(services.Themes),
 		application.NewService(services.Dialogs),

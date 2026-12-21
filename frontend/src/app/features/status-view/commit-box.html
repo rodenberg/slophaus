@@ -10,6 +10,7 @@
     (ngModelChange)="edit($event)"
     (keydown)="keydown($event)"
   ></textarea>
+  <app-secret-warning [report]="secrets()" />
   <div class="meta">
     <span class="author">
       @if (identity(); as identity) {

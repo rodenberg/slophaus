@@ -36,6 +36,24 @@ Staged and unstaged files are listed separately, with line counts. You can stage
 
 The commit box has a subject length counter, recent messages, the commit template, and options to amend, sign off, skip hooks, or push right after committing. The button says what it will do ("Commit 2 files and push"). Committing straight to a protected branch such as `main` asks first.
 
+Whether "Push" starts checked is a setting: Settings, Commit, "Check Push in the commit box by default". A repository can override it under Repository settings, Branches (checked, not checked, or follow the global setting).
+
+#### Secret check
+
+While you stage, Slophaus scans the staged changes for things that look like secrets, and shows a warning under the commit message listing each one with its file and line. Committing with a warning showing asks first ("Commit anyway").
+
+It looks at added lines only, so removing an old secret does not trigger it. The values are masked in the warning. It recognizes:
+
+- Private keys (`-----BEGIN ... PRIVATE KEY-----`).
+- AWS access and secret keys.
+- GitHub, GitLab, Slack, Stripe, Google, OpenAI, Anthropic and npm tokens.
+- JSON web tokens and Slack webhooks.
+- Passwords in addresses (`postgres://user:password@host`).
+- Assignments such as `password = "..."`, `api_key: ...` or `client_secret = ...`, when the value looks random. Placeholders like `changeme`, `${API_KEY}` or `os.Getenv(...)` are left alone.
+- Files that hold secrets by nature: `.env` files (but not `.env.example`), SSH private keys (`id_rsa`, `id_ed25519`), `.pem`, `.key`, `.p12` and `.pfx` files, keystores, `credentials.json`, `.netrc` and `.git-credentials`.
+
+To commit a value on purpose (a test key, an example), add `slophaus:allow-secret` in a comment on that line. `gitleaks:allow` and `pragma: allowlist secret` work too. The check can be turned off in Settings, Commit. It is a safety net, not a full secret scanner: it catches common formats, not every possible secret.
+
 ### Branches, tags and remotes
 
 The sidebar lists branches (grouped into folders by `/`), tags, remotes and their branches, stashes and worktrees, with ahead/behind counts and a filter. Double-click checks out a branch. If local changes are in the way, it offers to stash and reapply them or discard them.

@@ -121,6 +121,18 @@ type Tab = 'remotes' | 'identity' | 'branches' | 'advanced';
         }
         @case ('branches') {
           <label class="field">
+            <span class="field-label">"Push" in the commit box</span>
+            <select
+              class="select"
+              [ngModel]="overrides()['synchronization.pushAfterCommit'] ?? ''"
+              (ngModelChange)="setOverride('synchronization.pushAfterCommit', $event)"
+            >
+              <option value="">Use the global setting</option>
+              <option value="true">Checked by default</option>
+              <option value="false">Not checked by default</option>
+            </select>
+          </label>
+          <label class="field">
             <span class="field-label">Protected branches (patterns, comma separated)</span>
             <input
               class="text-input"

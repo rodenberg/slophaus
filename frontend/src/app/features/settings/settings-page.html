@@ -424,12 +424,24 @@
             (change)="set('commit.recentMessageCount', $any($event.target).value)"
         /></label>
         <label class="row"
-          ><span>Push after committing, by default</span
+          ><span
+            >Check "Push" in the commit box by default
+            <span class="muted small">a repository can override this in its settings</span></span
           ><input
             type="checkbox"
             class="switch"
             [checked]="settings.bool('synchronization.pushAfterCommit')"
             (change)="set('synchronization.pushAfterCommit', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span
+            >Warn before committing what looks like a key, token or password
+            <span class="muted small">checks the staged changes as you stage them</span></span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.get('commit.scanForSecrets') !== 'false'"
+            (change)="set('commit.scanForSecrets', $any($event.target).checked)"
         /></label>
         <label class="row"
           ><span>Sign commits <span class="muted small">commit.gpgSign</span></span
