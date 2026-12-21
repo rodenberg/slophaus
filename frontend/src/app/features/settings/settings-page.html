@@ -1,5 +1,9 @@
-<div class="window-handle"></div>
+<div class="window-handle"><app-brand /></div>
 <nav>
+  <button type="button" class="back" title="Back (Esc)" (click)="closed.emit()">
+    <app-icon name="back" [size]="16" />
+    Back
+  </button>
   <input
     class="text-input search"
     placeholder="Search settings"

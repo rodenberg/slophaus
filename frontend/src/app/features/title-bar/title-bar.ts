@@ -4,7 +4,7 @@ import { OperationsStore } from '@core/operations/operations-store';
 import { onMacOS } from '@core/runtime/desktop-host';
 import { ThemeStore } from '@core/theme/theme-store';
 import { NoticeList } from '@features/overlays/notice-list';
-import { Icon } from '@shared/icon';
+import { Brand } from '@shared/brand';
 import { IconButton } from '@shared/icon-button';
 import { signal } from '@angular/core';
 import { ViewPreferences } from '@core/preferences/view-preferences';
@@ -12,12 +12,9 @@ import { ViewPreferences } from '@core/preferences/view-preferences';
 /** Brand, the palette entry and four icon buttons (section 7.2). */
 @Component({
   selector: 'app-title-bar',
-  imports: [Icon, IconButton, NoticeList],
+  imports: [Brand, IconButton, NoticeList],
   template: `
-    <div class="brand" [class.inset]="macOS">
-      <app-icon name="branch" [size]="18" class="mark" />
-      <span>slop<b>haus</b></span>
-    </div>
+    <app-brand />
     <button type="button" class="palette" (click)="openPalette.emit()">
       <span>Search commits, branches, files and commands</span>
       <kbd>{{ macOS ? '⌘' : 'Ctrl' }}</kbd><kbd>K</kbd>
@@ -55,24 +52,6 @@ import { ViewPreferences } from '@core/preferences/view-preferences';
       height: var(--title-bar-height);
       padding: 0 12px;
       --wails-draggable: drag;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--color-text-strong);
-      font-size: var(--text-lg);
-      font-weight: 500;
-    }
-    .brand.inset {
-      padding-left: 72px;
-    }
-    .brand b {
-      color: var(--color-accent);
-      font-weight: 600;
-    }
-    .mark {
-      color: var(--color-accent);
     }
     .palette {
       display: flex;
