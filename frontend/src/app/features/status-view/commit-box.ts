@@ -6,11 +6,14 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApplicationService } from '@backend/app';
 import { Service as ReferencesService } from '@backend/features/references';
+import { Service as SecretScanService, type Report } from '@backend/features/secretscan';
+import { Service as SettingsService } from '@backend/features/settings';
 import { Service as SynchronizationService } from '@backend/features/synchronization';
 import { Service as WorkingCopyService, type Identity } from '@backend/features/workingcopy';
 import { ContextMenuStore } from '@core/dialogs/context-menu-store';
@@ -20,6 +23,10 @@ import { SettingsStore } from '@core/settings/settings-store';
 import type { RepositorySession } from '@core/workspace/repository-session';
 import { Avatar } from '@shared/avatar';
 import { Icon } from '@shared/icon';
+import { SecretWarning } from './secret-warning';
+
+const SCAN_DELAY = 300;
+const PUSH_SETTING = 'synchronization.pushAfterCommit';
 
 /**
  * The commit box (section 6.7): message, author, a length counter marked at
@@ -28,7 +35,7 @@ import { Icon } from '@shared/icon';
  */
 @Component({
   selector: 'app-commit-box',
-  imports: [FormsModule, Avatar, Icon],
+  imports: [FormsModule, Avatar, Icon, SecretWarning],
   templateUrl: './commit-box.html',
   styleUrl: './commit-box.css',
 })
@@ -48,6 +55,11 @@ export class CommitBox {
   protected readonly identity = signal<Identity | undefined>(undefined);
   protected readonly busy = signal(false);
   private readonly drafts = new Map<string, string>();
+  /** Whether "Push" starts checked: the repository's override, else the global setting. */
+  private readonly pushByDefault = signal(false);
+  /** Probable secrets in the staged changes; undefined when there are none. */
+  protected readonly secrets = signal<Report | undefined>(undefined);
+  private scanTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly subjectLength = computed(() => this.message().split('\n')[0].length);
   protected readonly subjectGuide = computed(
@@ -84,8 +96,32 @@ export class CommitBox {
     effect(() => {
       const id = this.session().repositoryId;
       void WorkingCopyService.Identity(id).then((identity) => this.identity.set(identity));
-      this.push.set(this.settings.bool('synchronization.pushAfterCommit'));
-      this.message.set(this.drafts.get(id) ?? '');
+      untracked(() => this.message.set(this.drafts.get(id) ?? ''));
+    });
+    // The push default follows the settings, also when they change while the
+    // box is open; a repository can override the global choice.
+    effect(() => {
+      const id = this.session().repositoryId;
+      const global = this.settings.bool(PUSH_SETTING);
+      void SettingsService.RepositoryValues(id)
+        .catch(() => ({}) as Record<string, string>)
+        .then((values) => {
+          const override = (values ?? {})[PUSH_SETTING];
+          const value = override === undefined || override === '' ? global : override === 'true';
+          this.pushByDefault.set(value);
+          this.push.set(value);
+        });
+    });
+    // Scans the staged changes for secrets whenever they change.
+    effect(() => {
+      this.session().workingCopy();
+      const enabled = this.settings.get('commit.scanForSecrets') !== 'false';
+      clearTimeout(this.scanTimer);
+      if (!enabled || this.stagedCount() === 0) {
+        this.secrets.set(undefined);
+        return;
+      }
+      this.scanTimer = setTimeout(() => void this.scan(), SCAN_DELAY);
     });
     effect(() => {
       if (this.session().focusCommitBox() > 0) {
@@ -98,6 +134,15 @@ export class CommitBox {
         this.message.set(sequence.message.replace(/^#.*$/gm, '').trim());
       }
     });
+  }
+
+  private async scan(): Promise<Report | undefined> {
+    const report = await SecretScanService.ScanStaged(this.session().repositoryId).catch(
+      () => undefined,
+    );
+    const found = report && (report.findings?.length ?? 0) > 0 ? report : undefined;
+    this.secrets.set(found);
+    return found;
   }
 
   protected edit(value: string): void {
@@ -134,13 +179,40 @@ export class CommitBox {
     if (!this.canCommit()) return;
     const id = this.session().repositoryId;
     const branch = this.branch();
-    if (branch && !this.amend() && (await ReferencesService.IsProtected(id, branch))) {
+    // Asked once per stay on a protected branch: later commits there go
+    // straight through until the repository is on another branch.
+    if (
+      branch &&
+      !this.amend() &&
+      this.session().confirmedProtectedBranch() !== branch &&
+      (await ReferencesService.IsProtected(id, branch))
+    ) {
       const confirmed = await this.dialogs.confirm({
         title: `Commit to ${branch}?`,
-        message: `${branch} is a protected branch. Most teams commit to a feature branch and merge.`,
+        message: `${branch} is a protected branch. Most teams commit to a feature branch and merge. You won't be asked again until you switch to another branch and come back.`,
         confirm: 'Commit anyway',
       });
       if (!confirmed) return;
+      this.session().confirmedProtectedBranch.set(branch);
+    }
+    if (this.settings.get('commit.scanForSecrets') !== 'false' && this.stagedCount() > 0) {
+      const report = await this.scan();
+      if (report) {
+        const findings = report.findings ?? [];
+        const confirmed = await this.dialogs.confirm({
+          title: `Commit ${findings.length} possible ${findings.length === 1 ? 'secret' : 'secrets'}?`,
+          message:
+            'These staged changes look like keys, tokens or passwords. Once pushed, a secret stays in the history ' +
+            'even after it is deleted, and should be rotated.',
+          details: findings.map(
+            (finding) =>
+              `${finding.path}${finding.line ? ':' + finding.line : ''}  ${finding.rule}  ${finding.excerpt}`,
+          ),
+          confirm: 'Commit anyway',
+          danger: true,
+        });
+        if (!confirmed) return;
+      }
     }
     this.busy.set(true);
     const outcome = await this.operations.runOutcome('Commit', () =>
@@ -164,7 +236,9 @@ export class CommitBox {
     if (!outcome) return;
     this.edit('');
     this.amend.set(false);
-    if (this.push()) {
+    const push = this.push();
+    this.push.set(this.pushByDefault());
+    if (push) {
       await this.operations.runOutcome('Push', () => SynchronizationService.PushCurrent(id));
     }
   }

@@ -1,5 +1,5 @@
 import { Component, inject, output } from '@angular/core';
-import { OperationsStore } from '@core/operations/operations-store';
+import { OperationsStore, type Notice } from '@core/operations/operations-store';
 import { ago } from '@shared/format';
 import { Icon } from '@shared/icon';
 
@@ -21,8 +21,16 @@ import { Icon } from '@shared/icon';
             [class]="notice.tone"
           />
           <div class="text">
-            <strong>{{ notice.title }}</strong>
+            <strong
+              >{{ notice.title }}
+              @if (notice.count > 1) {
+                <span class="count">×{{ notice.count }}</span>
+              }
+            </strong>
             <span>{{ notice.message }}</span>
+            @if (notice.details) {
+              <button type="button" class="link" (click)="showDetails(notice)">Details</button>
+            }
           </div>
           <span class="time">{{ ago(notice.at / 1000) }}</span>
         </div>
@@ -72,6 +80,20 @@ import { Icon } from '@shared/icon';
     .text strong {
       color: var(--color-text-strong);
     }
+    .count {
+      margin-left: 4px;
+      color: var(--color-text-subtle);
+      font-weight: normal;
+    }
+    .link {
+      align-self: flex-start;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--color-accent);
+      cursor: pointer;
+      font: inherit;
+    }
     .time {
       color: var(--color-text-subtle);
       font-size: var(--text-xs);
@@ -95,4 +117,9 @@ export class NoticeList {
   readonly closed = output<void>();
   protected readonly operations = inject(OperationsStore);
   protected readonly ago = ago;
+
+  protected showDetails(notice: Notice): void {
+    this.closed.emit();
+    this.operations.showDetails(notice);
+  }
 }

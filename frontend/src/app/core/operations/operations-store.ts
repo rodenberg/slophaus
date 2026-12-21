@@ -28,6 +28,10 @@ export interface Notice {
   /** Shown as a button for a few seconds, such as Undo. */
   action?: { label: string; run: () => void };
   repositoryId?: string;
+  /** The full output behind a failure, shown by the Details button. */
+  details?: string;
+  /** How many times the same notice came in a row, shown as "×3". */
+  count: number;
 }
 
 const TOAST_DURATION = 6000;
@@ -45,7 +49,10 @@ export class OperationsStore {
   readonly toasts = signal<Notice[]>([]);
   readonly notices = signal<Notice[]>([]);
   readonly unreadFailure = signal(false);
+  /** The notice whose details are open in a dialog. */
+  readonly detailsShown = signal<Notice | undefined>(undefined);
   private nextNotice = 1;
+  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
 
   constructor() {
     onRuntimeEvent<OperationStartedEvent>('operation:started', (event) => {
@@ -110,33 +117,71 @@ export class OperationsStore {
       return;
     }
     this.unreadFailure.set(true);
-    this.notify('error', title, failure.message);
+    this.notify('error', title, failure.message, { details: failure.details });
   }
 
   notify(
     tone: Notice['tone'],
     title: string,
     message: string,
-    extra: Partial<Pick<Notice, 'action' | 'repositoryId'>> = {},
+    extra: Partial<Pick<Notice, 'action' | 'repositoryId' | 'details'>> = {},
   ): void {
+    // The same notice again while it is still on screen (a push clicked
+    // three times) counts up on the first one instead of stacking.
+    const repeated = this.toasts().find(
+      (toast) =>
+        toast.tone === tone &&
+        toast.title === title &&
+        toast.message === message &&
+        !toast.action &&
+        !extra.action,
+    );
+    if (repeated) {
+      const updated: Notice = { ...repeated, ...extra, count: repeated.count + 1, at: Date.now() };
+      this.toasts.update((toasts) =>
+        toasts.map((toast) => (toast.id === updated.id ? updated : toast)),
+      );
+      this.notices.update((notices) => [
+        updated,
+        ...notices.filter((notice) => notice.id !== updated.id),
+      ]);
+      this.scheduleDismiss(updated);
+      return;
+    }
     const notice: Notice = {
       id: this.nextNotice++,
       tone,
       title,
       message,
       at: Date.now(),
+      count: 1,
       ...extra,
     };
     this.toasts.update((toasts) => [...toasts, notice]);
     this.notices.update((notices) => [notice, ...notices].slice(0, KEPT_NOTICES));
-    setTimeout(
-      () => this.dismiss(notice.id),
-      tone === 'error' ? TOAST_DURATION * 2 : TOAST_DURATION,
-    );
+    this.scheduleDismiss(notice);
   }
 
   dismiss(id: number): void {
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
     this.toasts.update((toasts) => toasts.filter((toast) => toast.id !== id));
+  }
+
+  showDetails(notice: Notice): void {
+    this.dismiss(notice.id);
+    this.detailsShown.set(notice);
+  }
+
+  private scheduleDismiss(notice: Notice): void {
+    clearTimeout(this.timers.get(notice.id));
+    this.timers.set(
+      notice.id,
+      setTimeout(
+        () => this.dismiss(notice.id),
+        notice.tone === 'error' ? TOAST_DURATION * 2 : TOAST_DURATION,
+      ),
+    );
   }
 
   forRepository(repositoryId: string): RunningOperation | undefined {

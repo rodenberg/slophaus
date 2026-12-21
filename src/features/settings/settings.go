@@ -39,6 +39,7 @@ var Defaults = map[string]string{
 	"commit.subjectGuide":                   "50",
 	"commit.bodyGuide":                      "72",
 	"commit.spellCheck":                     "true",
+	"commit.scanForSecrets":                 "true",
 	"diffs.contextLines":                    "3",
 	"diffs.ignoreWhitespace":                "false",
 	"diffs.tabWidth":                        "4",

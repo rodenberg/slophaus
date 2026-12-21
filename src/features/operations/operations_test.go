@@ -149,3 +149,42 @@ func TestParseProgress(t *testing.T) {
 		t.Fatalf("got %q %d %q %v", phase, percent, detail, ok)
 	}
 }
+
+func TestDescribe(t *testing.T) {
+	pushProtection := "Writing objects:   2% (1/46)\rWriting objects: 100% (46/46), done.\n" +
+		"remote: error: GH013: Repository rule violations found for refs/heads/develop.        \n" +
+		"remote: - GITHUB PUSH PROTECTION        \n" +
+		"remote:     - Push cannot contain secrets        \n" +
+		"remote:       —— Stripe API Key ————————————————————————————————————        \n" +
+		"remote:        locations:        \n" +
+		"remote:          - commit: f4b3f32987ad32820c6fd0e80493359e544d15e0        \n" +
+		"remote:            path: src/features/secretscan/secretscan_test.go:18        \n" +
+		"remote:          - commit: f4b3f32987ad32820c6fd0e80493359e544d15e0        \n" +
+		"remote:            path: src/features/secretscan/secretscan_test.go:68        \n" +
+		"remote:        https://github.com/owner/name/security/secret-scanning/unblock-secret/example        \n" +
+		"error: failed to push some refs to 'github.com:owner/name.git'\n\n" +
+		"To github.com:owner/name.git\n" +
+		"!\trefs/heads/develop:refs/heads/develop\t[remote rejected] (push declined due to repository rule violations)\nDone"
+	cases := map[string]string{
+		pushProtection: "GitHub blocked the push because it contains a secret (Stripe API Key) in " +
+			"src/features/secretscan/secretscan_test.go:18, src/features/secretscan/secretscan_test.go:68, commit f4b3f32. " +
+			"Remove it from those commits and push again, or if it is not a real secret, allow it with the link in the details.",
+		"To origin\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone":                                                                                                "The remote has commits on main that you don't have yet. Pull, then push again.",
+		"remote: error: GH006: Protected branch update failed for refs/heads/main.\nTo origin\n!\trefs/heads/main:refs/heads/main\t[remote rejected] (protected branch hook declined)": "The remote rejected main (protected branch hook declined): GH006: Protected branch update failed for refs/heads/main.",
+		"remote: GitLab: You are not allowed to push code to this project.\nfatal: Could not read from remote repository.":                                                             "The remote said: GitLab: You are not allowed to push code to this project.",
+		"error: pathspec 'x' did not match any file(s) known to git":                                                                                                                   "",
+	}
+	for output, want := range cases {
+		if got := Describe(output); got != want {
+			t.Errorf("Describe(%q)\n got %q\nwant %q", output[:min(40, len(output))], got, want)
+		}
+	}
+}
+
+func TestCleanOutput(t *testing.T) {
+	got := CleanOutput("Counting objects:  50% (1/2)\rCounting objects: 100% (2/2), done.\nremote: hello        \n\n\n\nDone\n")
+	want := "Counting objects: 100% (2/2), done.\nremote: hello\n\nDone"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

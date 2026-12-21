@@ -45,7 +45,8 @@ export function OpenFile(path: string): $CancellablePromise<void> {
 
 /**
  * OpenTerminal opens the system terminal at a folder: the application
- * named in the settings, else Terminal.
+ * named in the settings, else Terminal on macOS and Windows Terminal (or
+ * PowerShell when it is missing) on Windows.
  */
 export function OpenTerminal(folder: string, application: string): $CancellablePromise<void> {
     return $Call.ByID(1764539587, folder, application);
