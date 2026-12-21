@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { Outcome } from '@backend/domain';
 import { ApplicationService } from '@backend/app';
 import { Service as EditorsService } from '@backend/features/editors';
@@ -344,7 +345,7 @@ export class RepositoryActions {
       },
       {
         identifier: 'repository.finder',
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         group: 'Repository',
         icon: 'finder',
         available: repository,
@@ -479,7 +480,9 @@ export class RepositoryActions {
   async finder(): Promise<void> {
     const repository = this.workspace.active();
     if (repository) {
-      await this.operations.run('Show in Finder', () => EditorsService.Reveal(repository.path));
+      await this.operations.run('Show in ' + FILE_MANAGER, () =>
+        EditorsService.Reveal(repository.path),
+      );
     }
   }
 

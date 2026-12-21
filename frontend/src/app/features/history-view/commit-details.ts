@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { CommitDetails, FileChange } from '@backend/domain';
 import { Service as DiffsService } from '@backend/features/diffs';
 import { Service as EditorsService } from '@backend/features/editors';
@@ -227,7 +228,7 @@ export class CommitDetailsView {
         run: () => void navigator.clipboard.writeText(file.path),
       },
       {
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         icon: 'finder',
         disabled: !repository,
         run: () => void EditorsService.RevealFile(repository!.path + '/' + file.path),

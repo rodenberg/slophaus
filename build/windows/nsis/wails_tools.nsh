@@ -11,7 +11,7 @@
     !define INFO_COMPANYNAME "rodenberg"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "slophaus"
+    !define INFO_PRODUCTNAME "Slophaus"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.1.0"

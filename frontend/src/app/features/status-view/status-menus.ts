@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { StatusEntry } from '@backend/domain';
 import { Service as ConflictsService } from '@backend/features/conflicts';
 import { Service as CustomActionsService } from '@backend/features/customactions';
@@ -142,7 +143,7 @@ export class StatusMenus {
         run: () => void EditorsService.OpenFile(root + '/' + path),
       },
       {
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         icon: 'finder',
         run: () => void EditorsService.RevealFile(root + '/' + path),
       },

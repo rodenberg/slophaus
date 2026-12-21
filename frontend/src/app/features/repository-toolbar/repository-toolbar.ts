@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { CustomAction } from '@backend/domain';
 import { Service as CustomActionsService } from '@backend/features/customactions';
 import { Service as SynchronizationService } from '@backend/features/synchronization';
@@ -246,7 +247,7 @@ export class RepositoryToolbar {
       },
       {
         id: 'finder',
-        label: 'Finder',
+        label: FILE_MANAGER,
         icon: 'finder',
         run: () => void this.actions.finder(),
       },

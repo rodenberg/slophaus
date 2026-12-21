@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import { FormsModule } from '@angular/forms';
 import type { Repository, RepositoryGroup } from '@backend/domain';
 import { Service as EditorsService } from '@backend/features/editors';
@@ -161,7 +162,7 @@ export class RepositoryBrowser {
         run: () => this.open(repository),
       },
       {
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         icon: 'finder',
         disabled: repository.missing,
         run: () => void EditorsService.Reveal(repository.path),

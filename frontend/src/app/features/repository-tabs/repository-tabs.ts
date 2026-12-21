@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { FILE_MANAGER } from '@core/runtime/desktop-host';
 import type { Repository } from '@backend/domain';
 import { Service as EditorsService } from '@backend/features/editors';
 import { RepositoryActions } from '@core/commands/repository-actions';
@@ -232,7 +233,7 @@ export class RepositoryTabs {
       },
       SEPARATOR,
       {
-        title: 'Show in Finder',
+        title: 'Show in ' + FILE_MANAGER,
         icon: 'finder',
         run: () => void EditorsService.Reveal(repository.path),
       },

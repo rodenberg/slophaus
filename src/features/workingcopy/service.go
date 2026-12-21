@@ -277,24 +277,25 @@ func removeFile(root string, relative string, toTrash bool) error {
 	if !toTrash {
 		return os.RemoveAll(path)
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
+	if err := moveToTrash(path); err != nil {
+		return failures.Wrap(failures.KindInUse, "could not move "+relative+" to the Trash", err)
 	}
-	trash := filepath.Join(home, ".Trash")
+	return nil
+}
+
+// moveIntoFolder moves a file or folder into a trash folder, renaming it
+// when the name is taken there.
+func moveIntoFolder(path string, trash string) error {
 	if information, err := os.Stat(trash); err != nil || !information.IsDir() {
-		return os.RemoveAll(path)
+		return fmt.Errorf("no trash folder at %s", trash)
 	}
-	name := filepath.Base(relative)
+	name := filepath.Base(path)
 	target := filepath.Join(trash, name)
 	if _, err := os.Stat(target); err == nil {
 		extension := filepath.Ext(name)
 		target = filepath.Join(trash, fmt.Sprintf("%s %s%s", strings.TrimSuffix(name, extension), time.Now().Format("15.04.05.000"), extension))
 	}
-	if err := os.Rename(path, target); err != nil {
-		return failures.Wrap(failures.KindInUse, "could not move "+relative+" to the Trash", err)
-	}
-	return nil
+	return os.Rename(path, target)
 }
 
 // Ignore adds a pattern to .gitignore or to .git/info/exclude.

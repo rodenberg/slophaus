@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { TRASH } from '@core/runtime/desktop-host';
 import { FormsModule } from '@angular/forms';
 import { Service as PatchesService } from '@backend/features/patches';
 import { Service as StashesService } from '@backend/features/stashes';
@@ -118,7 +119,11 @@ export class StashDialog {
   template: `
     <app-dialog-frame
       title="Discard changes"
-      subtitle="The changes are thrown away. Tracked files get a safety stash; untracked ones go to the Trash."
+      [subtitle]="
+        'The changes are thrown away. Tracked files get a safety stash; untracked ones go to the ' +
+        trash +
+        '.'
+      "
       [width]="560"
       (closed)="dialogs.close()"
     >
@@ -166,6 +171,7 @@ export class StashDialog {
 })
 export class DiscardDialog {
   readonly dialog = input.required<OpenDialog>();
+  protected readonly trash = TRASH;
   protected readonly dialogs = inject(DialogStore);
   private readonly operations = inject(OperationsStore);
   private readonly sessions = inject(SessionsStore);

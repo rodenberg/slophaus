@@ -8,7 +8,6 @@ import (
 	"embed"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -60,7 +59,9 @@ func Run(frontendAssets embed.FS, arguments []string) error {
 		MinWidth:         mainWindowMinWidth,
 		MinHeight:        mainWindowMinHeight,
 		BackgroundColour: application.NewRGB(22, 24, 29),
-		Frameless:        runtime.GOOS == "windows",
+		// Windows keeps its own title bar with the window buttons; macOS
+		// draws the web title bar under its traffic lights.
+		Frameless: false,
 		Mac: application.MacWindow{
 			Backdrop: application.MacBackdropTranslucent,
 			TitleBar: application.MacTitleBarHiddenInsetUnified,
