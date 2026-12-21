@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      Plugin frames may only load pages of the application: the browser checks
+      this policy on every navigation of a frame, even one the frame starts
+      itself, so plugin code cannot send data out by navigating its frame.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'" />
+    <title>slophaus</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

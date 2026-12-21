@@ -1,0 +1,653 @@
+<div class="window-handle"></div>
+<nav>
+  <input
+    class="text-input search"
+    placeholder="Search settings"
+    [ngModel]="search()"
+    (ngModelChange)="search.set($event)"
+  />
+  @for (item of visibleSections(); track item.id; let index = $index) {
+    @if (index === 0 || visibleSections()[index - 1].group !== item.group) {
+      <div class="section-title group">{{ item.group }}</div>
+    }
+    <button
+      type="button"
+      class="nav-item"
+      [class.active]="section() === item.id"
+      (click)="section.set(item.id)"
+    >
+      {{ item.label }}
+    </button>
+  }
+</nav>
+<main>
+  <header>
+    <h2>{{ title() }}</h2>
+    <app-icon-button icon="close" label="Close settings" (pressed)="closed.emit()" />
+  </header>
+  @switch (section()) {
+    @case ('general') {
+      <div class="card">
+        <label class="row"
+          ><span>Reopen the tabs of the last session</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('general.restoreTabs')"
+            (change)="set('general.restoreTabs', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Clone folder</span
+          ><input
+            class="text-input"
+            [value]="settings.get('general.cloneFolder')"
+            placeholder="Asked the first time"
+            (change)="set('general.cloneFolder', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Show the commands before destructive actions</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('safety.previewCommands')"
+            (change)="set('safety.previewCommands', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Make a safety stash before discarding or resetting</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('safety.stashBeforeDestructive')"
+            (change)="set('safety.stashBeforeDestructive', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Keep safety entries for (days)</span
+          ><input
+            class="text-input short"
+            type="number"
+            min="1"
+            [value]="settings.get('safety.keepDays')"
+            (change)="set('safety.keepDays', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Move discarded untracked files to the Trash</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('workingCopy.untrackedToTrash')"
+            (change)="set('workingCopy.untrackedToTrash', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Notify when a long operation finishes</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('notifications.operationFinished')"
+            (change)="set('notifications.operationFinished', $any($event.target).checked)"
+        /></label>
+      </div>
+    }
+    @case ('appearance') {
+      <div class="card">
+        <div class="row">
+          <span>Appearance</span>
+          <select
+            class="select"
+            [ngModel]="theme.preference()"
+            (ngModelChange)="theme.setPreference($event)"
+          >
+            <option value="system">Follow the system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="row">
+          <span>Light theme</span>
+          <select
+            class="select"
+            [ngModel]="theme.chosenThemes().light"
+            (ngModelChange)="theme.chooseTheme('light', $event)"
+          >
+            <option value="">Slophaus light</option>
+            @for (item of lightThemes(); track item.identifier) {
+              <option [value]="item.identifier">{{ item.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="row">
+          <span>Dark theme</span>
+          <select
+            class="select"
+            [ngModel]="theme.chosenThemes().dark"
+            (ngModelChange)="theme.chooseTheme('dark', $event)"
+          >
+            <option value="">Slophaus dark</option>
+            @for (item of darkThemes(); track item.identifier) {
+              <option [value]="item.identifier">{{ item.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="row">
+          <span>Accent</span>
+          <span class="swatches">
+            @for (color of accents; track color) {
+              <button
+                type="button"
+                class="swatch"
+                [class.active]="theme.accent() === color"
+                [style.background]="color || 'var(--color-text-subtle)'"
+                [title]="color || 'The theme’s own'"
+                (click)="theme.setAccent(color)"
+              ></button>
+            }
+          </span>
+        </div>
+        <div class="row">
+          <span>Density</span>
+          <select
+            class="select"
+            [ngModel]="preferences.density()"
+            (ngModelChange)="setDensity($event)"
+          >
+            <option value="compact">Compact</option>
+            <option value="regular">Regular</option>
+            <option value="roomy">Roomy</option>
+          </select>
+        </div>
+        <label class="row"
+          ><span>Code font size</span
+          ><input
+            class="text-input short"
+            type="number"
+            min="9"
+            max="20"
+            [ngModel]="preferences.codeFontSize()"
+            (ngModelChange)="preferences.codeFontSize.set(+$event)"
+        /></label>
+      </div>
+      <p class="hint">
+        Themes are JSON files of design tokens. Put your own in {{ dataDirectory() }}/themes.
+      </p>
+    }
+    @case ('toolbar') {
+      <div class="card">
+        <div class="row">
+          <span>Toolbar buttons show</span>
+          <select
+            class="select"
+            [ngModel]="preferences.toolbarStyle()"
+            (ngModelChange)="preferences.toolbarStyle.set($event)"
+          >
+            <option value="iconAndLabel">Icon and label</option>
+            <option value="iconOnly">Icon only</option>
+            <option value="labelOnly">Label only</option>
+            <option value="hidden">Hide the toolbar</option>
+          </select>
+        </div>
+        <div class="row column">
+          <span>On the toolbar, in order</span>
+          <div class="items">
+            @for (item of preferences.toolbarItems(); track $index; let index = $index) {
+              <span class="item">
+                {{ item }}
+                <button type="button" title="Move left" (click)="moveItem(index, -1)">‹</button>
+                <button type="button" title="Move right" (click)="moveItem(index, 1)">›</button>
+                <button type="button" title="Remove" (click)="removeItem(index)">×</button>
+              </span>
+            }
+          </div>
+        </div>
+        <div class="row column">
+          <span>Available</span>
+          <div class="items">
+            @for (item of availableItems(); track item) {
+              <button type="button" class="item add" (click)="addItem(item)">+ {{ item }}</button>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <span></span
+          ><button type="button" class="button small" (click)="resetToolbar()">
+            Restore the default
+          </button>
+        </div>
+        <div class="row">
+          <span>History details</span>
+          <select
+            class="select"
+            [ngModel]="preferences.historyLayout()"
+            (ngModelChange)="preferences.historyLayout.set($event)"
+          >
+            <option value="below">Below the list</option>
+            <option value="beside">Beside the list</option>
+          </select>
+        </div>
+        <div class="row">
+          <span>Staging</span>
+          <select
+            class="select"
+            [ngModel]="settings.get('workingCopy.stagingMode')"
+            (ngModelChange)="set('workingCopy.stagingMode', $event)"
+          >
+            <option value="split">Two lists: staged and unstaged</option>
+            <option value="single">One list with checkboxes</option>
+          </select>
+        </div>
+      </div>
+    }
+    @case ('shortcuts') {
+      <div class="card">
+        @for (command of registry.commands(); track command.identifier) {
+          <div class="row">
+            <span
+              >{{ command.title }} <span class="muted small">{{ command.group }}</span></span
+            >
+            <span class="shortcut-cell">
+              @if (recording() === command.identifier) {
+                <input
+                  class="text-input recorder"
+                  placeholder="Press keys"
+                  (keydown)="record($event, command.identifier)"
+                  (blur)="recording.set('')"
+                  autofocus
+                />
+              } @else {
+                <button
+                  type="button"
+                  class="button small"
+                  [class.conflict]="conflicts(command.identifier, command.shortcut)"
+                  (click)="recording.set(command.identifier)"
+                >
+                  {{ format(command.shortcut) }}
+                </button>
+              }
+              <button
+                type="button"
+                class="button small ghost"
+                title="Restore the default"
+                (click)="registry.changeShortcut(command.identifier, undefined)"
+              >
+                Default
+              </button>
+              <button
+                type="button"
+                class="button small ghost"
+                title="Turn off"
+                (click)="registry.changeShortcut(command.identifier, '')"
+              >
+                Off
+              </button>
+            </span>
+          </div>
+        }
+      </div>
+    }
+    @case ('git') {
+      <div class="card">
+        <div class="row">
+          <span
+            >Git program
+            <span class="muted small"
+              >{{
+                settings.git()?.version
+                  ? 'git ' + settings.git()?.version
+                  : 'not
+          found'
+              }}{{
+                settings.git() && !settings.git()!.supported
+                  ? ' (older
+          than 2.38: some features degrade)'
+                  : ''
+              }}</span
+            ></span
+          >
+          <select
+            class="select"
+            [ngModel]="settings.get('git.executable')"
+            (ngModelChange)="set('git.executable', $event)"
+          >
+            <option value="">The first on the path</option>
+            @for (program of gitPrograms(); track program) {
+              <option [value]="program">{{ program }}</option>
+            }
+          </select>
+        </div>
+        <label class="row"
+          ><span>Name <span class="muted small">user.name, global</span></span
+          ><input
+            class="text-input"
+            [value]="git('user.name')"
+            (change)="setGit('user.name', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Email <span class="muted small">user.email, global</span></span
+          ><input
+            class="text-input"
+            [value]="git('user.email')"
+            (change)="setGit('user.email', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Default branch of new repositories</span
+          ><input
+            class="text-input"
+            [value]="git('init.defaultBranch')"
+            placeholder="master"
+            (change)="setGit('init.defaultBranch', $any($event.target).value)"
+        /></label>
+        <div class="row">
+          <span>Pull</span>
+          <select
+            class="select"
+            [ngModel]="
+              git('pull.rebase') === 'true' ? 'rebase' : git('pull.ff') === 'only' ? 'ff' : 'merge'
+            "
+            (ngModelChange)="
+              setGit('pull.rebase', $event === 'rebase' ? 'true' : 'false');
+              setGit('pull.ff', $event === 'ff' ? 'only' : '')
+            "
+          >
+            <option value="merge">Merge</option>
+            <option value="rebase">Rebase</option>
+            <option value="ff">Fast-forward only</option>
+          </select>
+        </div>
+        <label class="row"
+          ><span>Prune on fetch</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="git('fetch.prune') === 'true'"
+            (change)="setGit('fetch.prune', $any($event.target).checked ? 'true' : 'false')"
+        /></label>
+        <label class="row"
+          ><span>Background fetch every (minutes, 0 turns it off)</span
+          ><input
+            class="text-input short"
+            type="number"
+            min="0"
+            [value]="settings.get('sourceControl.fetchIntervalMinutes')"
+            (change)="set('sourceControl.fetchIntervalMinutes', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>End a network command after (seconds without output)</span
+          ><input
+            class="text-input short"
+            type="number"
+            min="10"
+            [value]="settings.get('synchronization.networkTimeoutSeconds')"
+            (change)="set('synchronization.networkTimeoutSeconds', $any($event.target).value)"
+        /></label>
+        <div class="row">
+          <span>Force push</span>
+          <select
+            class="select"
+            [ngModel]="settings.get('synchronization.forcePush')"
+            (ngModelChange)="set('synchronization.forcePush', $event)"
+          >
+            <option value="never">Never</option>
+            <option value="lease">With lease only</option>
+          </select>
+        </div>
+        <label class="row"
+          ><span>Protected branches</span
+          ><input
+            class="text-input"
+            [value]="settings.get('references.protectedBranches')"
+            (change)="set('references.protectedBranches', $any($event.target).value)"
+        /></label>
+      </div>
+    }
+    @case ('commit') {
+      <div class="card">
+        <label class="row"
+          ><span>Subject guide (characters)</span
+          ><input
+            class="text-input short"
+            type="number"
+            [value]="settings.get('commit.subjectGuide')"
+            (change)="set('commit.subjectGuide', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Body guide (characters)</span
+          ><input
+            class="text-input short"
+            type="number"
+            [value]="settings.get('commit.bodyGuide')"
+            (change)="set('commit.bodyGuide', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Recent messages kept</span
+          ><input
+            class="text-input short"
+            type="number"
+            [value]="settings.get('commit.recentMessageCount')"
+            (change)="set('commit.recentMessageCount', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Push after committing, by default</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('synchronization.pushAfterCommit')"
+            (change)="set('synchronization.pushAfterCommit', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Sign commits <span class="muted small">commit.gpgSign</span></span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="git('commit.gpgSign') === 'true'"
+            (change)="setGit('commit.gpgSign', $any($event.target).checked ? 'true' : 'false')"
+        /></label>
+        <div class="row">
+          <span>Signing format <span class="muted small">gpg.format</span></span>
+          <select
+            class="select"
+            [ngModel]="git('gpg.format') || 'openpgp'"
+            (ngModelChange)="setGit('gpg.format', $event)"
+          >
+            <option value="openpgp">GPG</option>
+            <option value="ssh">SSH</option>
+          </select>
+        </div>
+        <label class="row"
+          ><span>Signing key <span class="muted small">user.signingKey</span></span
+          ><input
+            class="text-input"
+            [value]="git('user.signingKey')"
+            (change)="setGit('user.signingKey', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Commit template file <span class="muted small">commit.template</span></span
+          ><input
+            class="text-input"
+            [value]="git('commit.template')"
+            (change)="setGit('commit.template', $any($event.target).value)"
+        /></label>
+      </div>
+    }
+    @case ('diff') {
+      <div class="card">
+        <label class="row"
+          ><span>Lines of context</span
+          ><input
+            class="text-input short"
+            type="number"
+            min="0"
+            max="50"
+            [value]="settings.get('diffs.contextLines')"
+            (change)="set('diffs.contextLines', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Ignore whitespace</span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="settings.bool('diffs.ignoreWhitespace')"
+            (change)="set('diffs.ignoreWhitespace', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span>Do not diff files above (KB) until asked</span
+          ><input
+            class="text-input short"
+            type="number"
+            [value]="settings.get('diffs.largeFileKilobytes')"
+            (change)="set('diffs.largeFileKilobytes', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Remember conflict resolutions <span class="muted small">rerere.enabled</span></span
+          ><input
+            type="checkbox"
+            class="switch"
+            [checked]="git('rerere.enabled') === 'true'"
+            (change)="setGit('rerere.enabled', $any($event.target).checked ? 'true' : 'false')"
+        /></label>
+      </div>
+    }
+    @case ('actions') {
+      <div class="card">
+        @for (action of actions(); track action.id) {
+          <div class="row">
+            <span
+              >{{ action.name }}
+              <span class="muted small">{{ action.targets?.join(', ') }}</span></span
+            >
+            <span class="shortcut-cell">
+              <button type="button" class="button small" (click)="editing.set(action)">Edit</button>
+              <button type="button" class="button small danger" (click)="deleteAction(action.id)">
+                Delete
+              </button>
+            </span>
+          </div>
+        } @empty {
+          <div class="row"><span class="muted">No custom actions yet.</span></div>
+        }
+        <div class="row">
+          <span></span
+          ><button type="button" class="button small primary" (click)="newAction()">
+            New action
+          </button>
+        </div>
+      </div>
+      @if (editing(); as action) {
+        <div class="card">
+          <label class="row"
+            ><span>Name</span><input class="text-input" [(ngModel)]="action.name"
+          /></label>
+          <div class="row">
+            <span>Runs on</span>
+            <span class="targets">
+              @for (
+                target of ['repository', 'commit', 'branch', 'tag', 'file', 'stash'];
+                track target
+              ) {
+                <label
+                  ><input
+                    type="checkbox"
+                    class="checkbox"
+                    [checked]="action.targets?.includes(target)"
+                    (change)="toggleTarget(target)"
+                  />
+                  {{ target }}</label
+                >
+              }
+            </span>
+          </div>
+          <label class="row column"
+            ><span
+              >Script
+              <span class="muted small"
+                >$REPO $SHA $BRANCH $TAG $FILE $REMOTE $REMOTE_URL $SLOPHAUS_TEMP, and
+                {{ '{' }}ask:Label{{ '}' }} to ask</span
+              ></span
+            ><textarea class="text-area code" rows="5" [(ngModel)]="action.script"></textarea>
+          </label>
+          <label class="row"
+            ><span>Interpreter</span><input class="text-input" [(ngModel)]="action.interpreter"
+          /></label>
+          <div class="row">
+            <span>Output</span>
+            <select class="select" [(ngModel)]="action.output">
+              <option value="dialog">Show in a dialog</option>
+              <option value="none">Only report failures</option>
+            </select>
+          </div>
+          <label class="row"
+            ><span>Ask before running</span
+            ><input type="checkbox" class="switch" [(ngModel)]="action.confirm"
+          /></label>
+          <div class="row">
+            <span></span
+            ><span class="shortcut-cell"
+              ><button type="button" class="button small" (click)="editing.set(undefined)">
+                Cancel</button
+              ><button type="button" class="button small primary" (click)="saveAction()">
+                Save action
+              </button></span
+            >
+          </div>
+        </div>
+      }
+      <p class="hint">
+        A repository can ship actions in .slophaus/actions.json. They stay disabled until you
+        approve the file, and again whenever it changes.
+      </p>
+    }
+    @case ('tools') {
+      <div class="card">
+        <label class="row"
+          ><span>Terminal application</span
+          ><input
+            class="text-input"
+            [value]="settings.get('tools.terminal')"
+            placeholder="Terminal"
+            (change)="set('tools.terminal', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Merge tool <span class="muted small">git mergetool --tool</span></span
+          ><input
+            class="text-input"
+            [value]="settings.get('tools.mergeTool')"
+            placeholder="Git's merge.tool"
+            (change)="set('tools.mergeTool', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Git's merge tool <span class="muted small">merge.tool, global</span></span
+          ><input
+            class="text-input"
+            [value]="git('merge.tool')"
+            placeholder="opendiff, vscode, bc, kaleidoscope…"
+            (change)="setGit('merge.tool', $any($event.target).value)"
+        /></label>
+        <label class="row"
+          ><span>Git's diff tool <span class="muted small">diff.tool, global</span></span
+          ><input
+            class="text-input"
+            [value]="git('diff.tool')"
+            (change)="setGit('diff.tool', $any($event.target).value)"
+        /></label>
+      </div>
+    }
+    @case ('about') {
+      <div class="card">
+        <div class="row">
+          <span>Version</span><span>{{ version() }}</span>
+        </div>
+        <div class="row">
+          <span>Data folder</span><span class="mono">{{ dataDirectory() }}</span>
+        </div>
+        <div class="row">
+          <span>Git</span><span>{{ settings.git()?.path }} {{ settings.git()?.version }}</span>
+        </div>
+        <div class="row">
+          <span>Git LFS</span
+          ><span>{{ settings.git()?.largeFiles ? 'installed' : 'not installed' }}</span>
+        </div>
+      </div>
+      <p class="hint">
+        No telemetry. The only network traffic is git talking to your remotes. Slophaus is not
+        affiliated with Atlassian. Built on Overdrive (MIT).
+      </p>
+    }
+  }
+</main>

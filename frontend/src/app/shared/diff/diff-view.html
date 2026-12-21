@@ -1,0 +1,130 @@
+@let file = change();
+@if (!file) {
+  <div class="empty">Select a file to see its changes.</div>
+} @else {
+  @if (selectedCount() > 0) {
+    <div class="selection-bar">
+      <span class="badge accent"
+        >{{ selectedCount() }} {{ selectedCount() === 1 ? 'line' : 'lines' }} selected</span
+      >
+      @for (action of actions(); track action.action) {
+        <button
+          type="button"
+          class="button small"
+          [class.primary]="$first"
+          (click)="actOnSelection(action.action)"
+        >
+          {{ action.label }} lines
+        </button>
+      }
+    </div>
+  }
+  @if (file.tooLarge) {
+    <div class="notice">
+      This file is {{ byteSize(file.size) }}, above the limit for diffs.
+      <button type="button" class="button small" (click)="forced.emit()">Show the diff</button>
+    </div>
+  } @else if (file.largeFilePointer) {
+    <div class="notice">
+      LFS file{{ file.size ? ', ' + byteSize(file.size) : '' }}. The pointer is stored in Git; the
+      content lives in LFS.
+    </div>
+  } @else if (file.binary) {
+    <div class="notice">Binary file. No text diff.</div>
+  } @else if (file.summary && hunks().length === 0) {
+    <div class="notice">{{ file.summary }}</div>
+  }
+  @if (file.summary && hunks().length > 0) {
+    <div class="notice subtle">{{ file.summary }}</div>
+  }
+  <div class="hunks code" [style.font-size.px]="fontSize()">
+    @for (hunk of hunks(); track hunk.index) {
+      <div class="hunk-header">
+        <span class="range">{{
+          hunk.hunk.header.split('@@')[1]
+            ? '@@' + hunk.hunk.header.split('@@')[1] + '@@'
+            : hunk.hunk.header
+        }}</span>
+        <span class="context">{{ hunk.context }}</span>
+        <span class="hunk-actions">
+          @for (action of actions(); track action.action) {
+            <button
+              type="button"
+              class="button small"
+              (click)="act(action.action, hunk.index, false)"
+            >
+              {{ action.label }} hunk
+            </button>
+          }
+        </span>
+      </div>
+      @if (mode() === 'unified') {
+        @for (drawn of hunk.lines; track drawn.index) {
+          <div
+            class="line"
+            [class]="drawn.line.kind"
+            [class.selected]="isSelected(hunk.index, drawn.index)"
+          >
+            <span class="number" (click)="select($event, hunk.index, drawn)">{{
+              drawn.line.oldNumber || ''
+            }}</span>
+            <span class="number" (click)="select($event, hunk.index, drawn)">{{
+              drawn.line.newNumber || ''
+            }}</span>
+            <span class="sign">{{ prefix(drawn.line.kind) }}</span>
+            <span class="text">
+              @for (piece of drawn.pieces; track $index) {
+                <span [class.word]="piece.changed">{{ piece.text }}</span>
+              }
+            </span>
+          </div>
+        }
+      } @else {
+        @for (row of hunk.rows; track $index) {
+          <div class="split-row">
+            <div
+              class="line half"
+              [class]="row.left?.line?.kind ?? 'filler'"
+              [class.selected]="row.left && isSelected(hunk.index, row.left.index)"
+            >
+              @if (row.left; as left) {
+                <span class="number" (click)="select($event, hunk.index, left)">{{
+                  left.line.oldNumber || ''
+                }}</span>
+                <span class="text">
+                  @for (piece of left.pieces; track $index) {
+                    <span [class.word]="piece.changed && left.line.kind !== 'context'">{{
+                      piece.text
+                    }}</span>
+                  }
+                </span>
+              }
+            </div>
+            <div
+              class="line half"
+              [class]="
+                row.right?.line?.kind === 'context'
+                  ? 'context'
+                  : (row.right?.line?.kind ?? 'filler')
+              "
+              [class.selected]="row.right && isSelected(hunk.index, row.right.index)"
+            >
+              @if (row.right; as right) {
+                <span class="number" (click)="select($event, hunk.index, right)">{{
+                  right.line.newNumber || ''
+                }}</span>
+                <span class="text">
+                  @for (piece of right.pieces; track $index) {
+                    <span [class.word]="piece.changed && right.line.kind !== 'context'">{{
+                      piece.text
+                    }}</span>
+                  }
+                </span>
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+}

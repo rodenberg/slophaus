@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=slophaus
+Comment=Local-first cockpit for coding agents
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/slophaus %u
+Terminal=false
+Type=Application
+Icon=slophaus
+Categories=Utility;
+StartupWMClass=slophaus
+
+ 

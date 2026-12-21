@@ -1,0 +1,74 @@
+<div class="header" [style.padding-left.px]="0">
+  @if (graphed()) {
+    <span class="graph-column" [style.width.px]="lanes() * 14 + 12">Graph</span>
+  }
+  <span class="description">Description</span>
+  <span class="date">Date</span>
+  <span class="author">Author</span>
+  <span class="hash">Commit</span>
+</div>
+<div class="viewport" #viewport (scroll)="onScroll()">
+  <div class="spacer" [style.height.px]="order().length * rowHeight()">
+    @for (row of visible(); track row.hash) {
+      @let commit = session().row(row.hash);
+      <div
+        class="row"
+        [class.selected]="isSelected(row.hash)"
+        [style.top.px]="row.index * rowHeight()"
+        [style.height.px]="rowHeight()"
+        (click)="select($event, row.index, row.hash)"
+        (contextmenu)="menu($event, row.hash)"
+      >
+        @if (row.graph; as graph) {
+          <span class="graph-column" [style.width.px]="lanes() * 14 + 12">
+            <app-graph-cell
+              [row]="graph"
+              [lanes]="lanes()"
+              [height]="rowHeight()"
+              [kind]="
+                row.hash === workingCopy
+                  ? 'working'
+                  : (commit?.parents?.length ?? 0) > 1
+                    ? 'merge'
+                    : 'commit'
+              "
+            />
+          </span>
+        }
+        @if (row.hash === workingCopy) {
+          <span class="description working"
+            >Uncommitted changes · {{ session().changeCount() }}
+            {{ session().changeCount() === 1 ? 'file' : 'files' }}</span
+          >
+          <span class="date"></span>
+          <span class="author"></span>
+          <span class="hash"></span>
+        } @else {
+          <span class="description">
+            @for (label of labels().get(row.hash) ?? []; track label.name) {
+              <app-reference-label [name]="label.name" [kind]="label.kind" />
+            }
+            <span class="subject">{{ commit?.subject ?? '' }}</span>
+          </span>
+          <span class="date">{{ commit ? commitDate(commit.authoredAt) : '' }}</span>
+          <span class="author">
+            @if (commit) {
+              <app-avatar [name]="commit.author.name" [size]="16" />
+              <span class="ellipsis">{{ commit.author.name }}</span>
+            }
+          </span>
+          <span class="hash">{{ shortHash(row.hash) }}</span>
+        }
+      </div>
+    } @empty {
+      <div class="empty">
+        {{ session().loadingHistory() ? 'Loading the history…' : 'No commits yet.' }}
+      </div>
+    }
+  </div>
+</div>
+@if (session().truncated() && graphed()) {
+  <div class="truncated">
+    The graph stops at the limit of the settings. Older commits are not shown.
+  </div>
+}

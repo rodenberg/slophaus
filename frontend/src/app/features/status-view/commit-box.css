@@ -1,0 +1,72 @@
+:host {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.author {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-text-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counter {
+  color: var(--color-success);
+  font-size: var(--text-sm);
+}
+
+.counter.over {
+  color: var(--color-warning);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+}
+
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.commit-row {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.commit {
+  flex: 1;
+  height: 32px;
+}
+
+.more {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}

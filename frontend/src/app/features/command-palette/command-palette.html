@@ -1,0 +1,51 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<div class="palette" role="dialog" aria-label="Command palette">
+  <div class="query-field">
+    <app-icon name="search" [size]="18" />
+    <input
+      placeholder="Search commits, branches, files and commands"
+      [ngModel]="query()"
+      (ngModelChange)="setQuery($event)"
+      (keydown)="keydown($event)"
+      autofocus
+    />
+  </div>
+  <div class="scopes">
+    @for (item of scopes; track item.id) {
+      <button
+        type="button"
+        class="scope"
+        [class.active]="scope() === item.id"
+        (click)="scope.set(item.id); cursor.set(0)"
+      >
+        {{ item.label }}
+      </button>
+    }
+  </div>
+  <div class="results">
+    @for (entry of entries(); track entry.key; let index = $index) {
+      @if (index === 0 || entries()[index - 1].scope !== entry.scope) {
+        <div class="section-title heading">{{ entry.scope }}</div>
+      }
+      <button
+        type="button"
+        class="entry"
+        [class.active]="cursor() === index"
+        (mouseenter)="cursor.set(index)"
+        (click)="choose(entry)"
+      >
+        <app-icon [name]="entry.icon" [size]="15" />
+        <span class="title">{{ entry.title }}</span>
+        <span class="detail">{{ entry.detail }}</span>
+        @if (entry.second && cursor() === index) {
+          <span class="second">⌘↵ {{ entry.second.label }}</span>
+        }
+        @if (entry.shortcut) {
+          <span class="shortcut">{{ format(entry.shortcut) }}</span>
+        }
+      </button>
+    } @empty {
+      <div class="empty">Nothing matches.</div>
+    }
+  </div>
+</div>
