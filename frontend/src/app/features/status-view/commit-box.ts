@@ -179,13 +179,21 @@ export class CommitBox {
     if (!this.canCommit()) return;
     const id = this.session().repositoryId;
     const branch = this.branch();
-    if (branch && !this.amend() && (await ReferencesService.IsProtected(id, branch))) {
+    // Asked once per stay on a protected branch: later commits there go
+    // straight through until the repository is on another branch.
+    if (
+      branch &&
+      !this.amend() &&
+      this.session().confirmedProtectedBranch() !== branch &&
+      (await ReferencesService.IsProtected(id, branch))
+    ) {
       const confirmed = await this.dialogs.confirm({
         title: `Commit to ${branch}?`,
-        message: `${branch} is a protected branch. Most teams commit to a feature branch and merge.`,
+        message: `${branch} is a protected branch. Most teams commit to a feature branch and merge. You won't be asked again until you switch to another branch and come back.`,
         confirm: 'Commit anyway',
       });
       if (!confirmed) return;
+      this.session().confirmedProtectedBranch.set(branch);
     }
     if (this.settings.get('commit.scanForSecrets') !== 'false' && this.stagedCount() > 0) {
       const report = await this.scan();

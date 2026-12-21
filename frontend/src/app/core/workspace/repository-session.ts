@@ -109,6 +109,12 @@ export class RepositorySession {
   readonly selectedStash = signal(0);
   readonly blameTarget = signal<BlameTarget | undefined>(undefined);
   readonly focusCommitBox = signal(0);
+  /**
+   * The protected branch the user already agreed to commit to. It holds only
+   * while the repository stays on that branch: being on any other branch
+   * clears it, so coming back asks again.
+   */
+  readonly confirmedProtectedBranch = signal('');
 
   readonly changeCount = computed(() => {
     const workingCopy = this.workingCopy();
@@ -191,7 +197,14 @@ export class RepositorySession {
     const workingCopy = await WorkingCopyService.Status(this.repositoryId).catch(() => undefined);
     if (workingCopy) {
       this.workingCopy.set(workingCopy);
+      this.forgetConfirmationOffBranch(workingCopy.branch);
       this.keepSelectionsValid();
+    }
+  }
+
+  private forgetConfirmationOffBranch(branch: string): void {
+    if (this.confirmedProtectedBranch() && this.confirmedProtectedBranch() !== branch) {
+      this.confirmedProtectedBranch.set('');
     }
   }
 
@@ -235,6 +248,7 @@ export class RepositorySession {
     const references = await ReferencesService.List(this.repositoryId).catch(() => undefined);
     if (references) {
       this.references.set(references);
+      this.forgetConfirmationOffBranch(references.branch);
     }
     await Promise.all([this.refreshTopology(), this.refreshGitFlow(), this.refreshWorktrees()]);
     this.lastFetch.set(
