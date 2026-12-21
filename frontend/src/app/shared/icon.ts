@@ -12,6 +12,7 @@ const ICON_GLYPHS = {
   chevronRight: '\u{e13a}', // caret-right
   chevronDown: '\u{e136}', // caret-down
   chevronLeft: '\u{e138}', // caret-left
+  back: '\u{e058}', // arrow-left
   chevronUp: '\u{e13c}', // caret-up
   more: '\u{e1fe}', // dots-three
   terminal: '\u{eae8}', // terminal-window

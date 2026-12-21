@@ -16,6 +16,8 @@ import { SettingsStore } from '@core/settings/settings-store';
 import { CommandRegistry } from '@core/shortcuts/command-registry';
 import { formatShortcut, shortcutOf } from '@core/shortcuts/shortcut-format';
 import { ThemeStore } from '@core/theme/theme-store';
+import { Brand } from '@shared/brand';
+import { Icon } from '@shared/icon';
 import { IconButton } from '@shared/icon-button';
 
 type Section =
@@ -52,7 +54,7 @@ const ACCENTS = ['', '#ff8f3f', '#3f86e8', '#27a35a', '#8a5cf0', '#e0517a', '#14
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, IconButton],
+  imports: [Brand, FormsModule, Icon, IconButton],
   host: { '(document:keydown.escape)': 'closeOnEscape($event)' },
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.css',
