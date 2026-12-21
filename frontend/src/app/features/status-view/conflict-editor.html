@@ -1,0 +1,119 @@
+<div class="toolbar">
+  <span class="status-letter conflict">!</span>
+  <span class="path">{{ path() }}</span>
+  @if (!special()) {
+    <span class="count">{{
+      conflictIndexes().length
+        ? 'Conflict ' + (current() + 1) + ' of ' + conflictIndexes().length
+        : 'No conflicts left'
+    }}</span>
+    <button
+      type="button"
+      class="button small"
+      [disabled]="!conflictIndexes().length"
+      (click)="move(-1)"
+      title="Previous conflict (Shift+F7)"
+    >
+      <app-icon name="chevronUp" [size]="12" />
+    </button>
+    <button
+      type="button"
+      class="button small"
+      [disabled]="!conflictIndexes().length"
+      (click)="move(1)"
+      title="Next conflict (F7)"
+    >
+      <app-icon name="chevronDown" [size]="12" />
+    </button>
+  }
+  <span class="space"></span>
+  <button type="button" class="button small" (click)="takeSide('ours')">Take ours</button>
+  <button type="button" class="button small" (click)="takeSide('theirs')">Take theirs</button>
+  <button type="button" class="button small" (click)="mergeTool()">Merge tool</button>
+  @if (!special()) {
+    @if (editing()) {
+      <button type="button" class="button small" (click)="finishEditing()">Done editing</button>
+    } @else {
+      <button type="button" class="button small" (click)="startEditing()">
+        <app-icon name="edit" [size]="12" /> Edit
+      </button>
+    }
+    <button type="button" class="button small" [disabled]="!dirty() && !editing()" (click)="save()">
+      Save
+    </button>
+  }
+  <button type="button" class="button small primary" (click)="resolve()">Mark resolved</button>
+</div>
+@if (special()) {
+  <div class="special">
+    @switch (kind()) {
+      @case ('deletedByUs') {
+        <p>
+          This file was deleted on our side and changed on theirs. Keep their version, or delete it.
+        </p>
+      }
+      @case ('deletedByThem') {
+        <p>
+          This file was changed on our side and deleted on theirs. Keep our version, or delete it.
+        </p>
+      }
+      @case ('bothDeleted') {
+        <p>Both sides deleted this file. Mark it resolved to delete it.</p>
+      }
+      @default {
+        <p>This file cannot be merged line by line. Take one side.</p>
+      }
+    }
+  </div>
+} @else if (editing()) {
+  <textarea
+    class="code editor"
+    spellcheck="false"
+    [ngModel]="text()"
+    (ngModelChange)="text.set($event); dirty.set(true)"
+  ></textarea>
+} @else {
+  <div class="code blocks">
+    @for (block of blocks(); track $index; let index = $index) {
+      @if (block.kind === 'text') {
+        @for (line of block.lines; track $index) {
+          <div class="line">{{ line || ' ' }}</div>
+        }
+      } @else {
+        <div class="conflict" [id]="'conflict-' + index">
+          <div class="choices">
+            <button type="button" class="button small" (click)="choose(index, 'ours')">
+              Take ours
+            </button>
+            <button type="button" class="button small" (click)="choose(index, 'theirs')">
+              Take theirs
+            </button>
+            <button type="button" class="button small" (click)="choose(index, 'both')">
+              Take both
+            </button>
+            <button type="button" class="button small" (click)="choose(index, 'bothTheirsFirst')">
+              Theirs, then ours
+            </button>
+          </div>
+          <div class="line marker">&lt;&lt;&lt;&lt;&lt;&lt;&lt; {{ block.oursLabel }} (ours)</div>
+          @for (line of block.ours; track $index) {
+            <div class="line ours">{{ line || ' ' }}</div>
+          }
+          @if (block.base) {
+            <div class="line marker">||||||| base</div>
+            @for (line of block.base; track $index) {
+              <div class="line base">{{ line || ' ' }}</div>
+            }
+          }
+          <div class="line marker">=======</div>
+          @for (line of block.theirs; track $index) {
+            <div class="line theirs">{{ line || ' ' }}</div>
+          }
+          <div class="line marker">
+            &gt;&gt;&gt;&gt;&gt;&gt;&gt; {{ block.theirsLabel }} (theirs)
+          </div>
+        </div>
+      }
+    }
+  </div>
+}

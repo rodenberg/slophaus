@@ -1,0 +1,160 @@
+@if (empty()) {
+  <div class="welcome">
+    <h1>Welcome to Slophaus</h1>
+    <p>A Git client that shows what it does. Add a repository to start.</p>
+    @if (settings.git(); as git) {
+      @if (!git.version) {
+        <p class="warning">
+          Git is not installed. Install it with <code>xcode-select --install</code> or
+          <code>brew install git</code>, then reopen Slophaus.
+        </p>
+      } @else if (!git.name || !git.email) {
+        <p class="warning">
+          Git does not know your name and email yet. Set them in Settings, Git, so commits carry
+          them.
+        </p>
+      }
+    }
+    <div class="buttons">
+      <button type="button" class="button primary" (click)="actions.openRepository()">
+        <app-icon name="folderOpen" /> Open a repository
+      </button>
+      <button type="button" class="button" (click)="actions.showDialogGlobal('clone')">
+        <app-icon name="download" /> Clone
+      </button>
+      <button type="button" class="button" (click)="actions.showDialogGlobal('createRepository')">
+        <app-icon name="folderPlus" /> Create
+      </button>
+      <button type="button" class="button" (click)="actions.showDialogGlobal('scanFolder')">
+        <app-icon name="search" /> Scan a folder
+      </button>
+    </div>
+    <p class="muted small">You can also drop a folder on the window.</p>
+  </div>
+} @else {
+  <div class="panel">
+    <div class="toolbar">
+      <h2>Repositories</h2>
+      <input
+        class="text-input filter"
+        placeholder="Filter"
+        [ngModel]="filter()"
+        (ngModelChange)="filter.set($event)"
+      />
+      <span class="space"></span>
+      <button type="button" class="button small" (click)="newGroup()">
+        <app-icon name="folderPlus" [size]="14" /> New group
+      </button>
+      <button type="button" class="button small" (click)="actions.showDialogGlobal('scanFolder')">
+        <app-icon name="search" [size]="14" /> Scan
+      </button>
+      <button
+        type="button"
+        class="button small"
+        (click)="actions.showDialogGlobal('createRepository')"
+      >
+        <app-icon name="plus" [size]="14" /> Create
+      </button>
+      <button type="button" class="button small" (click)="actions.showDialogGlobal('clone')">
+        <app-icon name="download" [size]="14" /> Clone
+      </button>
+      <button type="button" class="button small primary" (click)="actions.openRepository()">
+        <app-icon name="folderOpen" [size]="14" /> Open
+      </button>
+    </div>
+    <div class="list">
+      @for (view of groups(); track view.group?.id ?? 'none') {
+        @if (view.group || view.repositories.length) {
+          @if (view.group; as group) {
+            <button
+              type="button"
+              class="group"
+              (click)="toggle(group.id)"
+              (contextmenu)="groupMenu($event, group)"
+              (dragover)="$event.preventDefault()"
+              (drop)="drop(group.id)"
+            >
+              <app-icon
+                [name]="collapsed().has(group.id) ? 'chevronRight' : 'chevronDown'"
+                [size]="11"
+              />
+              <span class="section-title">{{ group.name }}</span>
+              <span class="count">{{ view.repositories.length }}</span>
+            </button>
+          } @else if (workspace.groups().length) {
+            <div class="group" (dragover)="$event.preventDefault()" (drop)="drop('')">
+              <span class="section-title">Other</span>
+            </div>
+          }
+          @if (!view.group || !collapsed().has(view.group.id)) {
+            @for (repository of view.repositories; track repository.id) {
+              @let state = summaryOf(repository.id);
+              <div
+                class="repository"
+                draggable="true"
+                [class.missing]="repository.missing"
+                [class.hidden-repository]="repository.hidden"
+                (dblclick)="open(repository)"
+                (contextmenu)="menu($event, repository)"
+                (dragstart)="dragging.set(repository.id)"
+              >
+                <span class="avatar" [style.background]="repository.avatarColor">{{
+                  repository.avatarLetter
+                }}</span>
+                <div class="names">
+                  <span class="name"
+                    >{{ repository.name }}
+                    @if (repository.pinned) {
+                      <app-icon name="pin" [size]="11" />
+                    }
+                  </span>
+                  <span class="path">{{ repository.path }}</span>
+                </div>
+                @if (repository.missing) {
+                  <span class="state warning">Folder not found</span>
+                } @else if (state; as summary) {
+                  <span class="branch"
+                    ><app-icon name="branch" [size]="13" />
+                    {{ summary.branch || (summary.detached ? 'detached' : '…') }}</span
+                  >
+                  <span class="track">
+                    @if (summary.ahead) {
+                      ↑{{ summary.ahead }}
+                    }
+                    @if (summary.behind) {
+                      ↓{{ summary.behind }}
+                    }
+                  </span>
+                  <span class="state">
+                    @if (summary.sequence) {
+                      <span class="warning"
+                        >{{ summary.sequence }} in progress{{
+                          summary.conflicts ? ', ' + summary.conflicts + ' conflicts' : ''
+                        }}</span
+                      >
+                    } @else if (summary.changes) {
+                      <span class="badge accent"
+                        >{{ summary.changes }}
+                        {{ summary.changes === 1 ? 'change' : 'changes' }}</span
+                      >
+                    } @else {
+                      <span class="muted">clean</span>
+                    }
+                  </span>
+                }
+                <button
+                  type="button"
+                  class="button small"
+                  [disabled]="repository.missing"
+                  (click)="open(repository)"
+                >
+                  Open
+                </button>
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+  </div>
+}

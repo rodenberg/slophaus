@@ -1,0 +1,94 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.path {
+  color: var(--color-text-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.count {
+  margin-left: 8px;
+  color: var(--color-text-muted);
+}
+
+.space {
+  flex: 1;
+}
+
+.special {
+  padding: 24px 16px;
+  color: var(--color-text-muted);
+}
+
+.blocks {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 0;
+  overflow: auto;
+  line-height: 20px;
+}
+
+.line {
+  padding: 0 16px;
+  white-space: pre;
+  user-select: text;
+}
+
+.conflict {
+  position: relative;
+  margin: 4px 0;
+}
+
+.choices {
+  position: sticky;
+  left: 0;
+  display: flex;
+  gap: 6px;
+  padding: 4px 16px;
+  font-family: var(--font-sans);
+}
+
+.marker {
+  background: var(--conflict-marker);
+  color: var(--color-warning);
+}
+
+.ours {
+  background: var(--conflict-ours);
+}
+
+.theirs {
+  background: var(--conflict-theirs);
+}
+
+.base {
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+}
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 16px;
+  border: none;
+  background: var(--color-background);
+  color: var(--color-text);
+  line-height: 20px;
+  resize: none;
+  white-space: pre;
+  outline: none;
+}

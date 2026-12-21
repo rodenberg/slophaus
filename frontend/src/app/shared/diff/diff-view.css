@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-background);
+}
+
+.empty,
+.notice {
+  padding: 16px;
+  color: var(--color-text-muted);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.notice.subtle {
+  padding: 6px 16px;
+  font-size: var(--text-sm);
+}
+
+.selection-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.hunks {
+  min-width: max-content;
+  line-height: 20px;
+}
+
+.hunk-header {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-diff-hunk);
+  color: var(--color-text-muted);
+}
+
+.hunk-header .context {
+  flex: 1;
+  color: var(--color-text-subtle);
+}
+
+.hunk-actions {
+  display: flex;
+  gap: 6px;
+  font-family: var(--font-sans);
+}
+
+.line {
+  display: flex;
+  min-height: 20px;
+  white-space: pre;
+}
+
+.line.addition {
+  background: var(--color-diff-addition);
+}
+
+.line.deletion {
+  background: var(--color-diff-deletion);
+}
+
+.line.filler {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--color-hover) 4px 8px);
+}
+
+.line.selected {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  filter: brightness(1.25);
+}
+
+.number {
+  flex: none;
+  width: 44px;
+  padding-right: 8px;
+  color: var(--color-text-subtle);
+  text-align: right;
+  cursor: pointer;
+}
+
+.addition .number,
+.deletion .number {
+  cursor: pointer;
+}
+
+.number:hover {
+  color: var(--color-text-strong);
+}
+
+.sign {
+  flex: none;
+  width: 16px;
+  color: var(--color-text-subtle);
+}
+
+.addition .sign {
+  color: var(--color-diff-addition-strong);
+}
+
+.deletion .sign {
+  color: var(--color-diff-deletion-strong);
+}
+
+.text {
+  padding-right: 24px;
+  color: var(--color-text);
+  user-select: text;
+}
+
+.word {
+  border-radius: 2px;
+}
+
+.addition .word {
+  background: color-mix(in srgb, var(--color-diff-addition-strong) 30%, transparent);
+}
+
+.deletion .word {
+  background: color-mix(in srgb, var(--color-diff-deletion-strong) 30%, transparent);
+}
+
+.split-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.half {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border);
+}

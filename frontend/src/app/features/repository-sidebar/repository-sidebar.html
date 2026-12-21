@@ -1,0 +1,199 @@
+@if (filtering()) {
+  <input
+    class="text-input filter"
+    placeholder="Filter branches, tags, stashes"
+    [ngModel]="filter()"
+    (ngModelChange)="filter.set($event)"
+    (keydown.escape)="toggleFilter()"
+    autofocus
+  />
+}
+@for (section of sections(); track section.id) {
+  <div class="section">
+    <button
+      type="button"
+      class="section-header"
+      (click)="toggleSection(section.id)"
+      (contextmenu)="menus.sectionMenu($event, session(), section.id)"
+    >
+      <app-icon [name]="collapsed(section.id) ? 'chevronRight' : 'chevronDown'" [size]="11" />
+      <span class="section-title">{{ section.title }}</span>
+      @if (section.id !== 'workspace') {
+        <span class="count">{{ section.count }}</span>
+      }
+      @if (section.id === 'workspace') {
+        <span
+          class="filter-button"
+          title="Filter (Mod+F)"
+          (click)="$event.stopPropagation(); toggleFilter()"
+          ><app-icon name="filter" [size]="13"
+        /></span>
+      }
+    </button>
+    @if (!collapsed(section.id)) {
+      @switch (section.id) {
+        @case ('workspace') {
+          @for (view of views; track view.id) {
+            <button
+              type="button"
+              class="row"
+              [class.selected]="session().view() === view.id"
+              (click)="showView(view.id)"
+            >
+              <app-icon [name]="view.icon" [size]="15" />
+              <span class="name">{{ view.title }}</span>
+              @if (view.id === 'status' && session().changeCount() > 0) {
+                <span class="badge accent">{{ session().changeCount() }}</span>
+              }
+            </button>
+          }
+        }
+        @case ('branches') {
+          @for (row of locals(); track row.key) {
+            @if (row.folder) {
+              <button
+                type="button"
+                class="row"
+                [style.padding-left.px]="12 + row.depth * 14"
+                (click)="toggleFolder(row.key)"
+              >
+                <app-icon
+                  [name]="folderCollapsed(row.key) ? 'chevronRight' : 'chevronDown'"
+                  [size]="11"
+                />
+                <app-icon name="folder" [size]="15" />
+                <span class="name">{{ row.label }}</span>
+              </button>
+            } @else if (row.reference; as reference) {
+              <button
+                type="button"
+                class="row"
+                [class.current]="reference.current"
+                [style.padding-left.px]="12 + row.depth * 14"
+                [title]="
+                  reference.name +
+                  (reference.worktreePath ? ' (checked out in ' + reference.worktreePath + ')' : '')
+                "
+                (click)="select(reference)"
+                (dblclick)="openBranch(row)"
+                (contextmenu)="menus.branchMenu($event, session(), reference)"
+              >
+                <app-icon
+                  [name]="reference.current ? 'passed' : reference.worktreePath ? 'tree' : 'branch'"
+                  [size]="15"
+                  [class.accent]="reference.current"
+                />
+                <span class="name">{{ row.label }}</span>
+                @if (reference.upstreamGone) {
+                  <span class="gone" title="The upstream branch is gone">gone</span>
+                }
+                @if (reference.ahead) {
+                  <span class="track">↑{{ reference.ahead }}</span>
+                }
+                @if (reference.behind) {
+                  <span class="track">↓{{ reference.behind }}</span>
+                }
+              </button>
+            }
+          }
+        }
+        @case ('tags') {
+          @for (tag of tags(); track tag.fullName) {
+            <button
+              type="button"
+              class="row"
+              (click)="select(tag)"
+              (contextmenu)="menus.tagMenu($event, session(), tag)"
+            >
+              <app-icon name="tag" [size]="15" />
+              <span class="name">{{ tag.name }}</span>
+            </button>
+          }
+        }
+        @case ('remotes') {
+          @for (entry of remotes(); track entry.remote.name) {
+            <button
+              type="button"
+              class="row"
+              (click)="toggleFolder('remote:' + entry.remote.name)"
+              (contextmenu)="menus.remoteMenu($event, session(), entry.remote)"
+            >
+              <app-icon
+                [name]="
+                  folderCollapsed('remote:' + entry.remote.name) ? 'chevronRight' : 'chevronDown'
+                "
+                [size]="11"
+              />
+              <app-icon name="cloud" [size]="15" />
+              <span class="name">{{ entry.remote.name }}</span>
+              <span class="host">{{ entry.remote.host }}</span>
+            </button>
+            @if (!folderCollapsed('remote:' + entry.remote.name)) {
+              @for (row of entry.rows; track row.key) {
+                @if (row.folder) {
+                  <button
+                    type="button"
+                    class="row"
+                    [style.padding-left.px]="26 + row.depth * 14"
+                    (click)="toggleFolder(row.key)"
+                  >
+                    <app-icon
+                      [name]="folderCollapsed(row.key) ? 'chevronRight' : 'chevronDown'"
+                      [size]="11"
+                    />
+                    <app-icon name="folder" [size]="15" />
+                    <span class="name">{{ row.label }}</span>
+                  </button>
+                } @else if (row.reference; as reference) {
+                  <button
+                    type="button"
+                    class="row"
+                    [style.padding-left.px]="26 + row.depth * 14"
+                    (click)="select(reference)"
+                    (dblclick)="openBranch(row)"
+                    (contextmenu)="menus.remoteBranchMenu($event, session(), reference)"
+                  >
+                    <app-icon name="branch" [size]="15" />
+                    <span class="name">{{ row.label }}</span>
+                  </button>
+                }
+              }
+            }
+          }
+        }
+        @case ('stashes') {
+          @for (stash of stashes(); track stash.commit) {
+            <button
+              type="button"
+              class="row"
+              [class.selected]="
+                session().view() === 'stash' && session().selectedStash() === stash.index
+              "
+              (click)="openStash(stash)"
+              (contextmenu)="menus.stashMenu($event, session(), stash)"
+            >
+              <app-icon name="stash" [size]="15" />
+              <span class="name">{{ stash.message || stash.name }}</span>
+              <span class="host">{{ shortAge(stash.createdAt) }}</span>
+            </button>
+          }
+        }
+        @case ('worktrees') {
+          @for (worktree of worktrees(); track worktree.path) {
+            <button
+              type="button"
+              class="row"
+              [title]="worktree.path"
+              (dblclick)="openWorktree(worktree)"
+              (contextmenu)="menus.worktreeMenu($event, session(), worktree)"
+            >
+              <app-icon name="tree" [size]="15" />
+              <span class="name">{{ folderName(worktree.path) }}</span>
+              <span class="host">{{ worktree.prunable ? 'missing' : worktree.branch }}</span>
+            </button>
+          }
+        }
+      }
+    }
+  </div>
+}

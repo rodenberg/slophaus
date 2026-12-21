@@ -1,0 +1,78 @@
+<app-avatar [name]="identity()?.name ?? ''" [size]="34" />
+<div class="editor">
+  <textarea
+    #messageField
+    class="text-area"
+    rows="3"
+    placeholder="Commit message: a short subject, a blank line, then the details"
+    [spellcheck]="true"
+    [ngModel]="message()"
+    (ngModelChange)="edit($event)"
+    (keydown)="keydown($event)"
+  ></textarea>
+  <div class="meta">
+    <span class="author">
+      @if (identity(); as identity) {
+        {{ identity.name || 'No name set' }} &lt;{{ identity.email || 'no email set' }}&gt;
+      }
+    </span>
+    <span class="counter" [class.over]="subjectLength() > subjectGuide()"
+      >{{ subjectLength() }} / {{ subjectGuide() }}</span
+    >
+    <button type="button" class="button small" (click)="recentMenu($event)">
+      <app-icon name="history" [size]="13" /> Recent messages
+    </button>
+    <button type="button" class="button small" (click)="template()">Template</button>
+  </div>
+</div>
+<div class="options">
+  <label
+    ><input
+      type="checkbox"
+      class="checkbox"
+      [ngModel]="amend()"
+      (ngModelChange)="toggleAmend($event)"
+    />
+    Amend the last commit</label
+  >
+  <label
+    ><input
+      type="checkbox"
+      class="checkbox"
+      [ngModel]="push()"
+      (ngModelChange)="push.set($event)"
+    />
+    Push to {{ upstream() || 'origin/' + (branch() || '…') }}</label
+  >
+  <label
+    ><input
+      type="checkbox"
+      class="checkbox"
+      [ngModel]="signOff()"
+      (ngModelChange)="signOff.set($event)"
+    />
+    Sign off <span class="muted">· Signed-off-by line</span></label
+  >
+  <label
+    ><input
+      type="checkbox"
+      class="checkbox"
+      [ngModel]="skipHooks()"
+      (ngModelChange)="skipHooks.set($event)"
+    />
+    Skip the commit hooks</label
+  >
+  <div class="commit-row">
+    <button
+      type="button"
+      class="button primary commit"
+      [disabled]="!canCommit()"
+      (click)="commit()"
+    >
+      {{ buttonLabel() }}
+    </button>
+    <button type="button" class="button more" (click)="moreMenu($event)" title="More">
+      <app-icon name="chevronDown" [size]="13" />
+    </button>
+  </div>
+</div>

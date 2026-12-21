@@ -1,0 +1,123 @@
+<div class="lists panel">
+  <div class="list-options">
+    <select class="select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)">
+      <option value="path">Pending files, by path</option>
+      <option value="name">Pending files, by name</option>
+      <option value="status">Pending files, by status</option>
+    </select>
+    <input
+      class="text-input filter"
+      placeholder="Filter"
+      [ngModel]="filter()"
+      (ngModelChange)="filter.set($event)"
+    />
+  </div>
+  <div class="scroll">
+    @if (conflicts().length) {
+      <app-file-list
+        title="Conflicts"
+        [entries]="conflicts()"
+        [conflict]="true"
+        [selectedPath]="selectedPath('conflict')"
+        (selected)="select($event, 'conflict')"
+        (menu)="menus.conflictMenu($event.event, session(), $event.entry)"
+      />
+    }
+    @if (single()) {
+      <app-file-list
+        title="Changes"
+        [entries]="combined()"
+        [sortBy]="sortBy()"
+        [checkboxes]="true"
+        [isChecked]="isStaged"
+        allLabel="Stage all"
+        [discardable]="true"
+        [selectedPath]="selectedPath('unstaged') || selectedPath('staged')"
+        (selected)="select($event, isStaged($event) ? 'staged' : 'unstaged')"
+        (toggled)="toggleSingle($event)"
+        (discarded)="discard($event)"
+        (all)="stageAll()"
+        (menu)="menus.fileMenu($event.event, session(), $event.entry, isStaged($event.entry))"
+      />
+    } @else {
+      <app-file-list
+        title="Staged files"
+        [entries]="staged()"
+        [sortBy]="sortBy()"
+        [headerCheckbox]="true"
+        [checked]="staged().length > 0"
+        allLabel="Unstage all"
+        actionIcon="minus"
+        actionLabel="Unstage"
+        [selectedPath]="selectedPath('staged')"
+        (selected)="select($event, 'staged')"
+        (toggled)="unstage($event)"
+        (all)="unstageAll()"
+        (menu)="menus.fileMenu($event.event, session(), $event.entry, true)"
+      />
+      <app-file-list
+        title="Unstaged files"
+        [entries]="unstaged()"
+        [sortBy]="sortBy()"
+        [headerCheckbox]="true"
+        [checked]="false"
+        allLabel="Stage all"
+        actionIcon="plus"
+        actionLabel="Stage"
+        [discardable]="true"
+        [selectedPath]="selectedPath('unstaged')"
+        (selected)="select($event, 'unstaged')"
+        (toggled)="stage($event)"
+        (discarded)="discard($event)"
+        (all)="stageAll()"
+        (menu)="menus.fileMenu($event.event, session(), $event.entry, false)"
+      />
+    }
+    @if (combined().length === 0 && conflicts().length === 0) {
+      <div class="clean">Nothing to commit. The working copy is clean.</div>
+    }
+  </div>
+  @if (partlyStaged().length && !single()) {
+    <div class="hint">{{ partlyStaged()[0].path }} is partly staged: it shows in both lists.</div>
+  }
+</div>
+<div class="diff panel">
+  @if (conflictSelected()) {
+    <app-conflict-editor [session]="session()" [path]="selection()!.path" />
+  } @else {
+    @if (selection(); as selection) {
+      <div class="diff-header">
+        <app-status-letter [status]="selection.status" />
+        <span class="path">{{ selection.path }}</span>
+        @if (diff(); as diff) {
+          <span class="additions">+{{ diff.additions }}</span>
+          <span class="deletions">−{{ diff.deletions }}</span>
+        }
+        <span class="space"></span>
+        <app-icon-button
+          icon="rows"
+          label="Unified"
+          [active]="preferences.diffMode() === 'unified'"
+          (pressed)="preferences.diffMode.set('unified')"
+        />
+        <app-icon-button
+          icon="columns"
+          label="Side by side"
+          [active]="preferences.diffMode() === 'split'"
+          (pressed)="preferences.diffMode.set('split')"
+        />
+      </div>
+    }
+    <app-diff-view
+      [change]="diff()"
+      [mode]="preferences.diffMode()"
+      [actions]="diffActions()"
+      [fontSize]="preferences.codeFontSize()"
+      (acted)="acted($event)"
+      (forced)="force.set(true)"
+    />
+  }
+</div>
+@if (!embedded()) {
+  <app-commit-box class="panel commit" [session]="session()" />
+}

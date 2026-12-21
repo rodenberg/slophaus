@@ -29,6 +29,77 @@ go.work.sum
 # env file
 .env
 
+__pycache__/
+*.py[codz]
+*$py.class
+.idea
+config.toml
+.env
+bin
+.task
+.editorconfig
+
+.task
+.wails
+bin
+frontend/dist
+frontend/node_modules
+.DS_Store
+frontend/.angular
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py.cover
+*.lcov
+.hypothesis/
+.pytest_cache/
+cover/
+
+
+# Environments
+.env
+.envrc
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Go workspace file
+go.work
+go.work.sum
+
 # Editor/IDE
-# .idea/
-# .vscode/
+.idea/
+.vscode/
+*.iml
+.idea
+.cursor
+.claude
+.codex
+

@@ -1,0 +1,166 @@
+:host {
+  display: flex;
+  min-height: 0;
+  padding: 4px 12px 8px;
+}
+
+.welcome {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.warning {
+  color: var(--color-warning) !important;
+}
+
+code {
+  font-family: var(--font-mono);
+}
+
+.small {
+  font-size: var(--text-sm);
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+h2 {
+  margin: 0 8px 0 0;
+  color: var(--color-text-strong);
+  font-size: var(--text-lg);
+}
+
+.filter {
+  width: 240px;
+  height: 28px;
+}
+
+.space {
+  flex: 1;
+}
+
+.list {
+  flex: 1;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.count {
+  font-size: var(--text-xs);
+}
+
+.repository {
+  display: grid;
+  grid-template-columns: 32px minmax(200px, 1fr) 200px 70px 200px auto;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+}
+
+.repository:hover {
+  background: var(--color-hover);
+}
+
+.repository.missing,
+.repository.hidden-repository {
+  opacity: 0.55;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  color: var(--color-text-strong);
+  font-weight: 500;
+}
+
+.path {
+  overflow: hidden;
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.track {
+  color: var(--color-text-muted);
+}

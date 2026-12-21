@@ -1,0 +1,173 @@
+<div class="left">
+  @if (details(); as details) {
+    <div class="message">
+      <h3>{{ details.subject }}</h3>
+      @if (details.body) {
+        <p class="body">
+          @for (piece of message(); track $index) {
+            @if (piece.url) {
+              <a [href]="piece.url" target="_blank">{{ piece.text }}</a>
+            } @else {
+              {{ piece.text }}
+            }
+          }
+        </p>
+      }
+    </div>
+    <dl class="facts">
+      <dt>Commit</dt>
+      <dd class="mono selectable">{{ details.hash }}</dd>
+      <dt>Parents</dt>
+      <dd class="mono">
+        @for (parent of details.parents; track parent; let index = $index) {
+          <button type="button" class="link" (click)="showParent(parent)">
+            {{ shortHash(parent) }}
+          </button>
+          @if ((details.parents?.length ?? 0) > 1) {
+            <button
+              type="button"
+              class="badge"
+              [class.accent]="parentIndex() === index"
+              (click)="parentIndex.set(index)"
+              title="Show the diff against this parent"
+            >
+              diff
+            </button>
+          }
+        } @empty {
+          <span class="muted">None (first commit)</span>
+        }
+      </dd>
+      <dt>Author</dt>
+      <dd>
+        <app-avatar [name]="details.author.name" [size]="16" /> {{ details.author.name }}
+        <span class="muted">&lt;{{ details.author.email }}&gt;</span>
+      </dd>
+      @if (
+        details.committer.name !== details.author.name ||
+        details.committer.email !== details.author.email
+      ) {
+        <dt>Committer</dt>
+        <dd>
+          {{ details.committer.name }}
+          <span class="muted">&lt;{{ details.committer.email }}&gt;</span>
+        </dd>
+      }
+      <dt>Date</dt>
+      <dd>
+        {{ longDate(details.authoredAt) }}
+        <span class="muted">({{ ago(details.authoredAt) }})</span>
+      </dd>
+      @if (details.signature.state !== 'none') {
+        <dt>Signed</dt>
+        <dd [class]="details.signature.state">
+          <app-icon
+            [name]="details.signature.state === 'good' ? 'verified' : 'warning'"
+            [size]="14"
+          />
+          {{
+            details.signature.state === 'good'
+              ? 'Good'
+              : details.signature.state === 'bad'
+                ? 'Bad'
+                : 'Unknown key'
+          }}
+          {{ details.signature.kind }} signature
+          @if (details.signature.signer) {
+            <span class="muted">· {{ details.signature.signer }}</span>
+          }
+        </dd>
+      }
+      <dt>In</dt>
+      <dd>
+        @if (contained(); as contained) {
+          @for (name of contained.slice(0, 12); track name) {
+            <app-reference-label [name]="name" [kind]="name.includes('/') ? 'remote' : 'local'" />
+          } @empty {
+            <span class="muted">No branch or tag</span>
+          }
+          @if (contained.length > 12) {
+            <span class="muted">and {{ contained.length - 12 }} more</span>
+          }
+        } @else {
+          <button type="button" class="link" (click)="loadContained()">
+            Show branches and tags
+          </button>
+        }
+      </dd>
+    </dl>
+  } @else if (hashes().length > 1) {
+    <div class="message">
+      <h3>{{ hashes().length }} commits selected</h3>
+      <p class="body muted">
+        The diff spans from {{ shortHash(range().from) }} to {{ shortHash(range().to) }}.
+      </p>
+    </div>
+  }
+  <div class="files-header">
+    <span class="section-title">Changed files</span>
+    <span class="count">{{ files().length }}</span>
+  </div>
+  <div class="files">
+    @for (file of files(); track file.path) {
+      <button
+        type="button"
+        class="file"
+        [class.selected]="selectedFile()?.path === file.path"
+        (click)="selectFile(file)"
+        (contextmenu)="fileMenu($event, file)"
+      >
+        <app-status-letter [status]="file.status" />
+        <span class="file-name">{{ fileName(file.path) }}</span>
+        <span class="folder">{{ folderName(file.path) }}</span>
+        <span class="counts">
+          @if (file.binary) {
+            <span class="muted">binary</span>
+          } @else {
+            @if (file.additions) {
+              <span class="additions">+{{ file.additions }}</span>
+            }
+            @if (file.deletions) {
+              <span class="deletions">−{{ file.deletions }}</span>
+            }
+          }
+        </span>
+      </button>
+    }
+  </div>
+</div>
+<div class="right">
+  @if (selectedFile(); as file) {
+    <div class="diff-header">
+      <app-status-letter [status]="file.status" />
+      <span class="path">{{ file.path }}</span>
+      @if (file.previousPath && file.previousPath !== file.path) {
+        <span class="muted">from {{ file.previousPath }}</span>
+      }
+      <span class="additions">+{{ file.additions }}</span>
+      <span class="deletions">−{{ file.deletions }}</span>
+      <span class="space"></span>
+      <app-icon-button
+        icon="rows"
+        label="Unified"
+        [active]="preferences.diffMode() === 'unified'"
+        (pressed)="preferences.diffMode.set('unified')"
+      />
+      <app-icon-button
+        icon="columns"
+        label="Side by side"
+        [active]="preferences.diffMode() === 'split'"
+        (pressed)="preferences.diffMode.set('split')"
+      />
+      <app-icon-button icon="blame" label="Blame" (pressed)="blame(file)" />
+    </div>
+  }
+  <app-diff-view
+    [change]="diff()"
+    [mode]="preferences.diffMode()"
+    [fontSize]="preferences.codeFontSize()"
+    [actions]="hashes().length === 1 ? [{ action: 'reverse', label: 'Reverse' }] : []"
+    (acted)="reverse($event)"
+    (forced)="force.set(true)"
+  />
+</div>
