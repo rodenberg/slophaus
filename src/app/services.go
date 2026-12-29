@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"slophaus/src/features/blame"
+	"slophaus/src/features/commitmessage"
 	"slophaus/src/features/conflicts"
 	"slophaus/src/features/customactions"
 	"slophaus/src/features/diffs"
@@ -37,6 +38,7 @@ import (
 	"slophaus/src/shared/applicationpaths"
 	"slophaus/src/shared/database"
 	"slophaus/src/shared/eventbus"
+	"slophaus/src/shared/secrets"
 )
 
 // services holds the feature services bound to the frontend and the
@@ -76,6 +78,7 @@ type services struct {
 	Patches         *patches.Service
 	CustomActions   *customactions.Service
 	SecretScan      *secretscan.Service
+	CommitMessages  *commitmessage.Service
 	Editors         *editors.Service
 	Themes          *themes.Service
 	Dialogs         *windowing.Dialogs
@@ -167,8 +170,12 @@ func newServices() (*services, error) {
 		Patches:         patches.NewService(queue),
 		CustomActions:   customactions.NewService(paths.CustomActionsFile(), connection, locator),
 		SecretScan:      secretscan.NewService(queue),
-		Editors:         editors.NewService(),
-		Themes:          themes.NewService(themes.NewRegistry(paths.ThemesDirectory(), bus)),
+		CommitMessages: commitmessage.NewService(queue, settingsStore, secrets.NewStore(paths.Root), secretscan.Redact, func(path string) bool {
+			_, sensitive := secretscan.MatchFile(path)
+			return sensitive
+		}),
+		Editors: editors.NewService(),
+		Themes:  themes.NewService(themes.NewRegistry(paths.ThemesDirectory(), bus)),
 	}
 	created.Dialogs = windowing.NewDialogs(func() *application.App { return created.instance })
 	created.Application = &ApplicationService{services: created}
@@ -221,6 +228,7 @@ func (services *services) boundServices() []application.Service {
 		application.NewService(services.Patches),
 		application.NewService(services.CustomActions),
 		application.NewService(services.SecretScan),
+		application.NewService(services.CommitMessages),
 		application.NewService(services.Editors),
 		application.NewService(services.Themes),
 		application.NewService(services.Dialogs),

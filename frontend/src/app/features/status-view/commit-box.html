@@ -7,19 +7,42 @@
     placeholder="Commit message: a short subject, a blank line, then the details"
     [spellcheck]="true"
     [ngModel]="message()"
-    (ngModelChange)="edit($event)"
+    (ngModelChange)="type($event)"
     (keydown)="keydown($event)"
   ></textarea>
   <app-secret-warning [report]="secrets()" />
   <div class="meta">
     <span class="author">
       @if (identity(); as identity) {
-        {{ identity.name || 'No name set' }} &lt;{{ identity.email || 'no email set' }}&gt;
+        {{ identity.name || 'No name set' }}
       }
     </span>
     <span class="counter" [class.over]="subjectLength() > subjectGuide()"
       >{{ subjectLength() }} / {{ subjectGuide() }}</span
     >
+    <!-- The wrapper carries the tooltip, which a disabled button may not show. -->
+    <span class="generate-hint" [title]="generateHint()">
+      <button
+        type="button"
+        class="button small generate"
+        [class.working]="generating()"
+        [disabled]="!canGenerate() && !generating()"
+        [attr.aria-description]="generateHint()"
+        (click)="generate()"
+      >
+        <svg class="sparkles" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            class="large"
+            d="M6.5 2.5C7.1 6.3 8.7 7.9 12.5 8.5C8.7 9.1 7.1 10.7 6.5 14.5C5.9 10.7 4.3 9.1 .5 8.5C4.3 7.9 5.9 6.3 6.5 2.5Z"
+          />
+          <path
+            class="small-star"
+            d="M12.5 .5C12.8 2.4 13.6 3.2 15.5 3.5C13.6 3.8 12.8 4.6 12.5 6.5C12.2 4.6 11.4 3.8 9.5 3.5C11.4 3.2 12.2 2.4 12.5 .5Z"
+          />
+        </svg>
+        {{ generating() ? 'Stop' : 'Generate' }}
+      </button>
+    </span>
     <button type="button" class="button small" (click)="recentMenu($event)">
       <app-icon name="history" [size]="13" /> Recent messages
     </button>

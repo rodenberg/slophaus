@@ -3,10 +3,12 @@ import { TRASH } from '@core/runtime/desktop-host';
 import { FormsModule } from '@angular/forms';
 import type { CustomAction } from '@backend/domain';
 import { ApplicationService } from '@backend/app';
+import { Service as CommitMessageService } from '@backend/features/commitmessage';
 import { Service as CustomActionsService } from '@backend/features/customactions';
 import { Service as SettingsService } from '@backend/features/settings';
 import type { Value } from '@backend/shared/gitconfiguration';
 import { OperationsStore } from '@core/operations/operations-store';
+import { readFailure } from '@core/runtime/failure';
 import {
   AVAILABLE_TOOLBAR_ITEMS,
   TOOLBAR_ITEMS,
@@ -28,6 +30,7 @@ type Section =
   | 'git'
   | 'commit'
   | 'diff'
+  | 'ai'
   | 'actions'
   | 'tools'
   | 'about';
@@ -40,6 +43,7 @@ const SECTIONS: { id: Section; label: string; group: string }[] = [
   { id: 'git', label: 'Git', group: 'Git' },
   { id: 'commit', label: 'Commit', group: 'Git' },
   { id: 'diff', label: 'Diff and merge', group: 'Git' },
+  { id: 'ai', label: 'AI model', group: 'Tools' },
   { id: 'actions', label: 'Custom actions', group: 'Tools' },
   { id: 'tools', label: 'External tools', group: 'Tools' },
   { id: 'about', label: 'About', group: 'Application' },
@@ -78,6 +82,20 @@ export class SettingsPage {
   protected readonly recording = signal('');
   protected readonly version = signal('');
   protected readonly dataDirectory = signal('');
+  protected readonly models = signal<string[]>([]);
+  /** Why the model list could not be read; empty when it could. */
+  protected readonly modelsProblem = signal('');
+  protected readonly hasApiKey = signal(false);
+  protected readonly testing = signal(false);
+  /** What the last test said; undefined before one. */
+  protected readonly testResult = signal<{ ok: boolean; text: string } | undefined>(undefined);
+  protected readonly provider = computed(() => this.settings.get('assistant.provider') || 'delphi');
+  /** The server's list, with the chosen name kept when the server is away. */
+  protected readonly modelChoices = computed(() => {
+    const chosen = this.settings.get('assistant.model');
+    const models = this.models();
+    return chosen && !models.includes(chosen) ? [chosen, ...models] : models;
+  });
 
   protected readonly title = computed(
     () => SECTIONS.find((item) => item.id === this.section())?.label ?? '',
@@ -104,6 +122,7 @@ export class SettingsPage {
   constructor() {
     void this.loadGit();
     void this.loadActions();
+    void this.loadAssistant();
     void ApplicationService.Version().then((version) => this.version.set(version));
     void ApplicationService.DataDirectory().then((directory) => this.dataDirectory.set(directory));
     void SettingsService.GitPrograms().then((programs) => this.gitPrograms.set(programs ?? []));
@@ -115,6 +134,68 @@ export class SettingsPage {
 
   private async loadGit(): Promise<void> {
     this.gitValues.set((await SettingsService.GitConfiguration('').catch(() => [])) ?? []);
+  }
+
+  private async loadAssistant(): Promise<void> {
+    this.hasApiKey.set(await CommitMessageService.HasAPIKey().catch(() => false));
+    await this.loadModels();
+  }
+
+  /** Offers the server's models and personas; the name can also be typed. */
+  protected async loadModels(): Promise<void> {
+    try {
+      const models = (await CommitMessageService.Models()) ?? [];
+      this.models.set(models);
+      this.modelsProblem.set(
+        models.length
+          ? ''
+          : this.provider() === 'delphi'
+            ? 'Delphi has no persona. Add one in Delphi.'
+            : 'The server offers no model.',
+      );
+    } catch (error) {
+      this.models.set([]);
+      this.modelsProblem.set(readFailure(error).message);
+    }
+  }
+
+  /** A name and an address belong to one kind of server, so both start over. */
+  protected async setProvider(provider: string): Promise<void> {
+    await this.set('assistant.model', '');
+    await this.set('assistant.address', '');
+    await this.set('assistant.provider', provider);
+    this.testResult.set(undefined);
+    this.models.set([]);
+    await this.loadModels();
+  }
+
+  protected async setAddress(value: string): Promise<void> {
+    await this.set('assistant.address', value.trim());
+    this.testResult.set(undefined);
+    await this.loadModels();
+  }
+
+  protected async setModel(value: string): Promise<void> {
+    await this.set('assistant.model', value.trim());
+    this.testResult.set(undefined);
+  }
+
+  protected async test(): Promise<void> {
+    this.testing.set(true);
+    this.testResult.set(undefined);
+    try {
+      const reply = await CommitMessageService.Test();
+      this.testResult.set({ ok: true, text: `It answered: ${reply}` });
+    } catch (error) {
+      this.testResult.set({ ok: false, text: readFailure(error).message });
+    }
+    this.testing.set(false);
+  }
+
+  protected async setApiKey(input: HTMLInputElement | null, value: string): Promise<void> {
+    await this.operations.run('Save', () => CommitMessageService.SetAPIKey(value));
+    if (input) input.value = '';
+    await this.loadAssistant();
   }
 
   private async loadActions(): Promise<void> {

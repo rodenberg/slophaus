@@ -220,3 +220,13 @@ h2 {
   font-size: var(--text-sm);
   user-select: text;
 }
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.failed {
+  color: var(--color-danger);
+}

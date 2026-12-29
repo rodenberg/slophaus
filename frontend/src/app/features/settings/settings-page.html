@@ -401,6 +401,86 @@
         /></label>
       </div>
     }
+    @case ('ai') {
+      <div class="card">
+        <label class="row"
+          ><span>Provider</span
+          ><select
+            class="select"
+            [value]="provider()"
+            (change)="setProvider($any($event.target).value)"
+          >
+            <option value="delphi" [selected]="provider() === 'delphi'">Delphi persona</option>
+            <option value="openai" [selected]="provider() === 'openai'">
+              OpenAI-compatible server
+            </option>
+          </select></label
+        >
+        <label class="row"
+          ><span>{{ provider() === 'delphi' ? 'Persona' : 'Model' }}</span
+          ><select
+            class="select"
+            (focus)="loadModels()"
+            (change)="setModel($any($event.target).value)"
+          >
+            <option value="" [selected]="!settings.get('assistant.model')">
+              None (turned off)
+            </option>
+            @for (model of modelChoices(); track model) {
+              <option [value]="model" [selected]="model === settings.get('assistant.model')">
+                {{ model }}
+              </option>
+            }
+          </select></label
+        >
+        <label class="row"
+          ><span>Server address</span
+          ><input
+            class="text-input"
+            [placeholder]="
+              provider() === 'delphi' ? 'http://127.0.0.1:8100' : 'http://127.0.0.1:11434/v1'
+            "
+            [value]="settings.get('assistant.address')"
+            (change)="setAddress($any($event.target).value)"
+        /></label>
+        <div class="row">
+          <span>API key <span class="muted small">only if the server asks for one</span></span>
+          <span class="key">
+            <input
+              #keyField
+              type="password"
+              class="text-input"
+              aria-label="API key"
+              [placeholder]="hasApiKey() ? 'A key is saved' : 'None'"
+              (change)="setApiKey(keyField, keyField.value)"
+            />
+            @if (hasApiKey()) {
+              <button type="button" class="button small" (click)="setApiKey(null, '')">
+                Remove
+              </button>
+            }
+          </span>
+        </div>
+        <div class="row">
+          <span role="status" class="small" [class.failed]="testResult()?.ok === false">
+            {{ testResult()?.text ?? modelsProblem() }}
+          </span>
+          <button
+            type="button"
+            class="button"
+            [disabled]="testing() || !settings.get('assistant.model')"
+            (click)="test()"
+          >
+            {{ testing() ? 'Testing…' : 'Test' }}
+          </button>
+        </div>
+      </div>
+      <p class="hint">
+        Writes commit messages. A Delphi persona that uses tools reads the repository folder with
+        the access Delphi gives it, including files that are not staged, and what it reads goes
+        wherever Delphi sends it.
+      </p>
+    }
     @case ('commit') {
       <div class="card">
         <label class="row"
@@ -446,6 +526,21 @@
             class="switch"
             [checked]="settings.get('commit.scanForSecrets') !== 'false'"
             (change)="set('commit.scanForSecrets', $any($event.target).checked)"
+        /></label>
+        <label class="row"
+          ><span
+            >Generate a commit message automatically
+            <span class="muted small">{{
+              settings.get('assistant.model')
+                ? 'sends the staged changes to the model as you stage them'
+                : 'choose a model or persona under AI model first'
+            }}</span></span
+          ><input
+            type="checkbox"
+            class="switch"
+            [disabled]="!settings.get('assistant.model')"
+            [checked]="settings.bool('commit.autoGenerateMessage')"
+            (change)="set('commit.autoGenerateMessage', $any($event.target).checked)"
         /></label>
         <label class="row"
           ><span>Sign commits <span class="muted small">commit.gpgSign</span></span

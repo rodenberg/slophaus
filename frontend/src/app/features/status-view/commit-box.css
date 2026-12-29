@@ -20,12 +20,14 @@ textarea {
 
 .meta {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
 }
 
 .author {
-  flex: 1;
+  flex: 1 1 120px;
   overflow: hidden;
   color: var(--color-text-subtle);
   text-overflow: ellipsis;
@@ -33,6 +35,7 @@ textarea {
 }
 
 .counter {
+  white-space: nowrap;
   color: var(--color-success);
   font-size: var(--text-sm);
 }
@@ -69,4 +72,50 @@ textarea {
   width: 32px;
   height: 32px;
   padding: 0;
+}
+
+.generate-hint {
+  display: inline-flex;
+}
+
+.generate:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.button.generate:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.sparkles {
+  flex: none;
+  fill: currentColor;
+}
+
+.sparkles path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.working .sparkles path {
+  animation: twinkle 1.1s ease-in-out infinite;
+}
+
+.working .sparkles .small-star {
+  animation-delay: -0.55s;
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working .sparkles path {
+    animation: none;
+  }
 }

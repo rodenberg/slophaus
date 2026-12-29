@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -11,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApplicationService } from '@backend/app';
+import { Service as CommitMessageService } from '@backend/features/commitmessage';
 import { Service as ReferencesService } from '@backend/features/references';
 import { Service as SecretScanService, type Report } from '@backend/features/secretscan';
 import { Service as SettingsService } from '@backend/features/settings';
@@ -19,6 +21,7 @@ import { Service as WorkingCopyService, type Identity } from '@backend/features/
 import { ContextMenuStore } from '@core/dialogs/context-menu-store';
 import { DialogStore } from '@core/dialogs/dialog-store';
 import { OperationsStore } from '@core/operations/operations-store';
+import { readFailure } from '@core/runtime/failure';
 import { SettingsStore } from '@core/settings/settings-store';
 import type { RepositorySession } from '@core/workspace/repository-session';
 import { Avatar } from '@shared/avatar';
@@ -26,6 +29,8 @@ import { Icon } from '@shared/icon';
 import { SecretWarning } from './secret-warning';
 
 const SCAN_DELAY = 300;
+/** Longer than the scan: files are often staged one after another. */
+const GENERATE_DELAY = 1200;
 const PUSH_SETTING = 'synchronization.pushAfterCommit';
 
 /**
@@ -61,6 +66,20 @@ export class CommitBox {
   protected readonly secrets = signal<Report | undefined>(undefined);
   private scanTimer: ReturnType<typeof setTimeout> | undefined;
 
+  protected readonly generating = signal(false);
+  private generation: ReturnType<typeof CommitMessageService.Generate> | undefined;
+  private generateTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Per repository: the message last generated, which may be replaced unasked. */
+  private readonly generated = new Map<string, string>();
+  /** Per repository: the staged changes last generated for automatically. */
+  private readonly generatedFor = new Map<string, string>();
+  private readonly modelConfigured = computed(
+    () => this.settings.get('assistant.model').trim() !== '',
+  );
+  private readonly autoGenerate = computed(
+    () => this.modelConfigured() && this.settings.bool('commit.autoGenerateMessage'),
+  );
+
   protected readonly subjectLength = computed(() => this.message().split('\n')[0].length);
   protected readonly subjectGuide = computed(
     () => this.settings.number('commit.subjectGuide') || 50,
@@ -92,7 +111,43 @@ export class CommitBox {
       (this.stagedCount() > 0 || this.amend() || this.merging()),
   );
 
+  protected readonly canGenerate = computed(
+    () => this.modelConfigured() && !this.busy() && (this.stagedCount() > 0 || this.amend()),
+  );
+  protected readonly generateHint = computed(() => {
+    if (!this.modelConfigured()) {
+      return 'Configure a model or persona under Settings, AI model, to enable generating commit messages';
+    }
+    if (this.generating()) return 'Stop generating';
+    if (this.stagedCount() === 0 && !this.amend()) return 'Stage changes to generate a message';
+    return `Write a commit message with ${this.settings.get('assistant.model')}`;
+  });
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.generateTimer);
+      this.cancelGeneration();
+    });
+    // A request belongs to one repository: leaving it drops the request, and
+    // lets the automatic one run again on return.
+    effect((onCleanup) => {
+      const id = this.session().repositoryId;
+      onCleanup(() => {
+        if (!this.generation) return;
+        this.generatedFor.delete(id);
+        this.cancelGeneration();
+      });
+    });
+    // Drafts a message by itself when the setting is on and what is staged
+    // changes. A message the user wrote is never replaced.
+    effect(() => {
+      this.session().workingCopy();
+      const enabled = this.autoGenerate();
+      clearTimeout(this.generateTimer);
+      if (enabled) {
+        this.generateTimer = setTimeout(() => void this.generateAutomatically(), GENERATE_DELAY);
+      }
+    });
     effect(() => {
       const id = this.session().repositoryId;
       void WorkingCopyService.Identity(id).then((identity) => this.identity.set(identity));
@@ -150,6 +205,83 @@ export class CommitBox {
     this.drafts.set(this.session().repositoryId, value);
   }
 
+  /** Typing wins over a message still being generated. */
+  protected type(value: string): void {
+    this.cancelGeneration();
+    this.edit(value);
+  }
+
+  /** The button: generates a message, or stops the one on its way. */
+  protected async generate(): Promise<void> {
+    if (this.generating()) {
+      this.cancelGeneration();
+      return;
+    }
+    if (!this.canGenerate()) return;
+    if (!this.replaceable()) {
+      const confirmed = await this.dialogs.confirm({
+        title: 'Replace your message?',
+        message: 'The generated message takes the place of what is in the commit box.',
+        confirm: 'Replace',
+      });
+      if (!confirmed) return;
+    }
+    await this.requestMessage(this.amend());
+  }
+
+  private replaceable(): boolean {
+    const message = this.message();
+    return !message.trim() || message === this.generated.get(this.session().repositoryId);
+  }
+
+  private async generateAutomatically(): Promise<void> {
+    const id = this.session().repositoryId;
+    // Git has its own message for a merge or a rebase, and an amend keeps one.
+    if (this.busy() || this.amend() || this.session().workingCopy().sequence) return;
+    const staged = await CommitMessageService.Staged(id).catch(() => undefined);
+    if (staged === undefined || id !== this.session().repositoryId) return;
+    if (staged === (this.generatedFor.get(id) ?? '') || !this.replaceable()) return;
+    this.cancelGeneration();
+    if (!staged) {
+      // Everything was unstaged: the draft no longer describes anything.
+      this.generatedFor.delete(id);
+      this.edit('');
+      return;
+    }
+    this.generatedFor.set(id, staged);
+    await this.requestMessage(false);
+  }
+
+  private async requestMessage(amend: boolean): Promise<void> {
+    this.cancelGeneration();
+    const id = this.session().repositoryId;
+    const request = CommitMessageService.Generate(id, amend);
+    this.generation = request;
+    this.generating.set(true);
+    try {
+      const message = await request;
+      if (this.generation !== request || id !== this.session().repositoryId) return;
+      this.generated.set(id, message);
+      this.edit(message);
+    } catch (error) {
+      if (this.generation === request) {
+        this.operations.fail('Generate commit message', readFailure(error));
+      }
+    } finally {
+      if (this.generation === request) {
+        this.generation = undefined;
+        this.generating.set(false);
+      }
+    }
+  }
+
+  private cancelGeneration(): void {
+    const request = this.generation;
+    this.generation = undefined;
+    this.generating.set(false);
+    void request?.cancel();
+  }
+
   protected async toggleAmend(value: boolean): Promise<void> {
     this.amend.set(value);
     const id = this.session().repositoryId;
@@ -177,6 +309,8 @@ export class CommitBox {
 
   protected async commit(): Promise<void> {
     if (!this.canCommit()) return;
+    clearTimeout(this.generateTimer);
+    this.cancelGeneration();
     const id = this.session().repositoryId;
     const branch = this.branch();
     // Asked once per stay on a protected branch: later commits there go
@@ -234,6 +368,8 @@ export class CommitBox {
     );
     this.busy.set(false);
     if (!outcome) return;
+    this.generated.delete(id);
+    this.generatedFor.delete(id);
     this.edit('');
     this.amend.set(false);
     const push = this.push();
