@@ -1,15 +1,28 @@
 <app-avatar [name]="identity()?.name ?? ''" [size]="34" />
 <div class="editor">
-  <textarea
-    #messageField
-    class="text-area"
-    rows="3"
-    placeholder="Commit message: a short subject, a blank line, then the details"
-    [spellcheck]="true"
-    [ngModel]="message()"
-    (ngModelChange)="type($event)"
-    (keydown)="keydown($event)"
-  ></textarea>
+  <div class="message" [class.generating]="generating()">
+    <textarea
+      #messageField
+      class="text-area"
+      rows="3"
+      [placeholder]="
+        generating() ? '' : 'Commit message: a short subject, a blank line, then the details'
+      "
+      [attr.aria-busy]="generating()"
+      [spellcheck]="true"
+      [ngModel]="message()"
+      (ngModelChange)="type($event)"
+      (keydown)="keydown($event)"
+    ></textarea>
+    <!-- Lets clicks through: typing stops the generation. -->
+    <div class="writing" role="status">
+      @if (generating()) {
+        <span class="writing-label">Writing a commit message…</span>
+        <span class="bar subject" aria-hidden="true"></span>
+        <span class="bar" aria-hidden="true"></span>
+      }
+    </div>
+  </div>
   <app-secret-warning [report]="secrets()" />
   <div class="meta">
     <span class="author">

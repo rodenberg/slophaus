@@ -119,3 +119,80 @@ textarea {
     animation: none;
   }
 }
+
+.message {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.writing {
+  position: absolute;
+  inset: 1px;
+  display: none;
+  flex-direction: column;
+  gap: 9px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  pointer-events: none;
+}
+
+.generating .writing {
+  display: flex;
+}
+
+/* An accent ring that breathes around the box. */
+.generating textarea {
+  border-color: var(--color-accent);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.writing-label {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+}
+
+/* Lines of a message to come, with a light passing over them. */
+.bar {
+  flex: none;
+  width: 78%;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--color-accent) 55%, transparent) 50%,
+      transparent 70%
+    )
+    var(--color-accent-soft);
+  background-size: 250% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.bar.subject {
+  width: 46%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -67% 0;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .generating textarea,
+  .bar {
+    animation: none;
+  }
+}

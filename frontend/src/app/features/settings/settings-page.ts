@@ -85,7 +85,7 @@ export class SettingsPage {
   protected readonly models = signal<string[]>([]);
   /** Why the model list could not be read; empty when it could. */
   protected readonly modelsProblem = signal('');
-  protected readonly hasApiKey = signal(false);
+  protected readonly keySaved = signal(false);
   protected readonly testing = signal(false);
   /** What the last test said; undefined before one. */
   protected readonly testResult = signal<{ ok: boolean; text: string } | undefined>(undefined);
@@ -137,7 +137,7 @@ export class SettingsPage {
   }
 
   private async loadAssistant(): Promise<void> {
-    this.hasApiKey.set(await CommitMessageService.HasAPIKey().catch(() => false));
+    this.keySaved.set(await CommitMessageService.HasAPIKey().catch(() => false));
     await this.loadModels();
   }
 

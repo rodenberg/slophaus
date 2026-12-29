@@ -451,10 +451,10 @@
               type="password"
               class="text-input"
               aria-label="API key"
-              [placeholder]="hasApiKey() ? 'A key is saved' : 'None'"
+              [placeholder]="keySaved() ? 'A key is saved' : 'None'"
               (change)="setApiKey(keyField, keyField.value)"
             />
-            @if (hasApiKey()) {
+            @if (keySaved()) {
               <button type="button" class="button small" (click)="setApiKey(null, '')">
                 Remove
               </button>
