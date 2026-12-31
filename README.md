@@ -42,7 +42,7 @@ Whether "Push" starts checked is a setting: Settings, Commit, "Check Push in the
 
 Slophaus can draft the commit message with a [Delphi](../delphi) persona or another model. In Settings, AI model, choose the provider (Delphi persona, or any OpenAI-compatible server), the persona or model, the server address if it is not the usual one, and an API key if the server needs one (kept in the macOS Keychain). **Test** checks the setup.
 
-A Delphi persona that uses tools is given the repository folder, as in Dossier, and reads it with the access Delphi gives it. It can then read files that are not staged, `.env` files included, and with edit access it can change files. A persona without tools sees only what is listed below.
+A Delphi persona that uses tools is given the repository folder, as in Dossier, and reads it with the access Delphi gives it. It can then read files that are not staged, `.env` files included, and with edit access it can change files. This works only when Delphi is on this computer. A persona on another computer (such as `http://studio.local:8100/p/sauron/v1`) cannot read this computer's folders, so it is sent the diff alone, like a model without tools. A persona without tools sees only what is listed below.
 
 The **Generate** button above the commit options then writes a message for the staged changes (with Amend checked, for the last commit and what is staged). It asks before replacing text you wrote. Until a model is configured, the button is disabled.
 

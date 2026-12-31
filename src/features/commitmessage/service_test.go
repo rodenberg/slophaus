@@ -160,9 +160,27 @@ func TestDelphiPersonas(t *testing.T) {
 	}
 }
 
-func TestDelphiStaysOnThisComputer(t *testing.T) {
-	service := newService("", preferences{providerSetting: delphi, addressSetting: "http://example.com:8100", modelSetting: "writer"})
-	if _, err := service.Test(context.Background()); !failures.Is(err, failures.KindInvalidInput) {
+func TestDelphiAddresses(t *testing.T) {
+	cases := []struct {
+		address string
+		base    string
+		local   bool
+	}{
+		{"", "http://127.0.0.1:8100/v1", true},
+		{"http://127.0.0.1:8100", "http://127.0.0.1:8100/v1", true},
+		{"http://localhost:8100/v1/", "http://localhost:8100/v1", true},
+		{"http://studio.local:8100", "http://studio.local:8100/v1", false},
+		{"http://studio.local:8100/p/sauron/v1/chat/completions", "http://studio.local:8100/p/sauron/v1", false},
+	}
+	for _, tc := range cases {
+		service := newService("", preferences{providerSetting: delphi, addressSetting: tc.address, modelSetting: "sauron"})
+		base, _, local, err := service.base()
+		if err != nil || base != tc.base || local != tc.local {
+			t.Errorf("%q: base = %q, local = %v, err = %v; want %q, %v", tc.address, base, local, err, tc.base, tc.local)
+		}
+	}
+	service := newService("", preferences{providerSetting: delphi, addressSetting: "ftp://studio.local", modelSetting: "sauron"})
+	if _, _, _, err := service.base(); !failures.Is(err, failures.KindInvalidInput) {
 		t.Errorf("error = %v", err)
 	}
 }

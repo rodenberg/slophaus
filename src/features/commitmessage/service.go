@@ -79,7 +79,8 @@ func (service *Service) Generate(ctx context.Context, repositoryID string, amend
 	if err != nil {
 		return "", err
 	}
-	// A Delphi persona works in the repository with its own tools.
+	// A Delphi persona on this computer works in the repository with its own
+	// tools; one elsewhere answers from the diff alone.
 	reply, err := service.complete(ctx, model, runner.WorkingDirectory(), []chatMessage{
 		{Role: "system", Content: instructions},
 		{Role: "user", Content: changes},

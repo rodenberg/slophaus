@@ -101,7 +101,7 @@ func (service *Service) SetAPIKey(key string) error {
 }
 
 // complete asks the model. A Delphi persona is also told the folder to work in,
-// when there is one.
+// when there is one and Delphi is on this computer.
 func (service *Service) complete(ctx context.Context, model string, folder string, messages []chatMessage) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
@@ -124,32 +124,41 @@ func (service *Service) complete(ctx context.Context, model string, folder strin
 	return response.Choices[0].Message.Content, nil
 }
 
-// base is the address requests go to. Delphi has a usual one and has to be on
-// this computer, since it is told of local folders.
-func (service *Service) base() (string, *url.URL, error) {
+// base is the address requests go to, and whether that server is this
+// computer. A Delphi address may be the computer's, the usual one or a full
+// persona address such as http://studio.local:8100/p/sauron/v1/chat/completions.
+func (service *Service) base() (string, *url.URL, bool, error) {
 	base := strings.TrimRight(strings.TrimSpace(service.preferences.Get(addressSetting)), "/")
 	isDelphi := service.preferences.Get(providerSetting) == delphi
 	if isDelphi {
 		if base == "" {
 			base = delphiAddress
 		}
+		base = strings.TrimSuffix(base, "/chat/completions")
+		base = strings.TrimSuffix(base, "/models")
 		base = strings.TrimSuffix(base, "/v1") + "/v1"
 	}
 	address, err := url.Parse(base)
 	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return "", nil, failures.New(failures.KindInvalidInput, "enter a server address that starts with http:// or https://")
+		return "", nil, false, failures.New(failures.KindInvalidInput, "enter a server address that starts with http:// or https://")
 	}
-	if host := address.Hostname(); isDelphi && host != "localhost" {
-		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-			return "", nil, failures.New(failures.KindInvalidInput, "Delphi has to be on this computer, such as "+delphiAddress)
-		}
-	}
-	return base, address, nil
+	return base, address, isLocal(address.Hostname()), nil
 }
 
-// call sends one request to the server and decodes its JSON answer.
+// isLocal tells whether a host name or address is this computer.
+func isLocal(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// call sends one request to the server and decodes its JSON answer. The
+// folder is named only to a server on this computer, since a server elsewhere
+// cannot read it and would be told a path on this machine.
 func (service *Service) call(ctx context.Context, method string, path string, folder string, body any, into any) error {
-	base, address, err := service.base()
+	base, address, local, err := service.base()
 	if err != nil {
 		return err
 	}
@@ -166,7 +175,7 @@ func (service *Service) call(ctx context.Context, method string, path string, fo
 		return fmt.Errorf("building the request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	if folder != "" {
+	if folder != "" && local {
 		request.Header.Set(folderHeader, folder)
 	}
 	key, found, err := service.secrets.Get(secretName)
