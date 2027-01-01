@@ -12,7 +12,7 @@ Three things set it apart:
 - **It is hard to lose work with it.** Discards, hard resets and branch deletes keep a safety copy first, with an Undo button afterwards.
 - **It uses the Git you already have.** It runs the installed `git` program, so hooks, credential helpers, SSH config, signing and LFS behave exactly as they do in a terminal. Anything you do in a terminal (or an editor, or a coding agent) shows up in the window within a couple of seconds.
 
-It is built with Go and [Wails v3](https://v3.wails.io/) on the backend and Angular on the frontend, using the structure of [Overdrive](https://github.com/on-overdrive/overdrive). There is no account, no telemetry, and no network traffic other than `git` talking to your remotes.
+It is built with Go and [Wails v3](https://v3.wails.io/) on the backend and Angular on the frontend, using the structure of [Overdrive](https://github.com/on-overdrive/overdrive). There is no account and no telemetry, and no network traffic other than `git` talking to your remotes, unless you configure a model to [write commit messages](#generated-commit-messages).
 
 The name is a joke about AI-written code. The app itself is a straight Git client.
 
@@ -37,6 +37,18 @@ Staged and unstaged files are listed separately, with line counts. You can stage
 The commit box has a subject length counter, recent messages, the commit template, and options to amend, sign off, skip hooks, or push right after committing. The button says what it will do ("Commit 2 files and push"). Committing straight to a protected branch such as `main` asks first.
 
 Whether "Push" starts checked is a setting: Settings, Commit, "Check Push in the commit box by default". A repository can override it under Repository settings, Branches (checked, not checked, or follow the global setting).
+
+#### Generated commit messages
+
+Slophaus can draft the commit message with a [Delphi](../delphi) persona or another model. In Settings, AI model, choose the provider (Delphi persona, or any OpenAI-compatible server), the persona or model, the server address if it is not the usual one, and an API key if the server needs one (kept in the macOS Keychain). **Test** checks the setup.
+
+A Delphi persona that uses tools is given the repository folder, as in Dossier, and reads it with the access Delphi gives it. It can then read files that are not staged, `.env` files included, and with edit access it can change files. This works only when Delphi is on this computer. A persona on another computer (such as `http://studio.local:8100/p/sauron/v1`) cannot read this computer's folders, so it is sent the diff alone, like a model without tools. A persona without tools sees only what is listed below.
+
+The **Generate** button above the commit options then writes a message for the staged changes (with Amend checked, for the last commit and what is staged). It asks before replacing text you wrote. Until a model is configured, the button is disabled.
+
+"Generate a commit message automatically" (Settings, Commit; off by default) does the same whenever the staged changes change, as long as the box is empty or still holds a generated message.
+
+What is sent: the diff (long ones are cut), the file names and the last ten commit subjects. Files that hold secrets by nature (`.env`, keys and so on) are sent by name only, and values the secret check recognizes are replaced with `[redacted]`. This covers what Slophaus sends, not what a persona with tools reads itself. The check does not catch everything, so think about which server you point this at.
 
 #### Secret check
 
