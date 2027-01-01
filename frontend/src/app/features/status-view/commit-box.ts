@@ -29,7 +29,10 @@ import { Icon } from '@shared/icon';
 import { SecretWarning } from './secret-warning';
 
 const SCAN_DELAY = 300;
-/** Longer than the scan: files are often staged one after another. */
+/**
+ * How long the staged changes stay the same before the model is asked: files
+ * are often staged one after another. The box shows the wait as writing.
+ */
 const GENERATE_DELAY = 1200;
 const PUSH_SETTING = 'synchronization.pushAfterCommit';
 
@@ -69,6 +72,8 @@ export class CommitBox {
   protected readonly generating = signal(false);
   private generation: ReturnType<typeof CommitMessageService.Generate> | undefined;
   private generateTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the checks of what is staged: only the newest one's answer counts. */
+  private stagedCheck = 0;
   /** Per repository: the message last generated, which may be replaced unasked. */
   private readonly generated = new Map<string, string>();
   /** Per repository: the staged changes last generated for automatically. */
@@ -125,7 +130,7 @@ export class CommitBox {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.generateTimer);
+      this.stagedCheck++;
       this.cancelGeneration();
     });
     // A request belongs to one repository: leaving it drops the request, and
@@ -133,7 +138,7 @@ export class CommitBox {
     effect((onCleanup) => {
       const id = this.session().repositoryId;
       onCleanup(() => {
-        if (!this.generation) return;
+        if (!untracked(this.generating)) return;
         this.generatedFor.delete(id);
         this.cancelGeneration();
       });
@@ -142,10 +147,10 @@ export class CommitBox {
     // changes. A message the user wrote is never replaced.
     effect(() => {
       this.session().workingCopy();
-      const enabled = this.autoGenerate();
-      clearTimeout(this.generateTimer);
-      if (enabled) {
-        this.generateTimer = setTimeout(() => void this.generateAutomatically(), GENERATE_DELAY);
+      if (this.autoGenerate()) {
+        void this.generateAutomatically();
+      } else if (!this.generation) {
+        this.cancelGeneration();
       }
     });
     effect(() => {
@@ -236,11 +241,13 @@ export class CommitBox {
 
   private async generateAutomatically(): Promise<void> {
     const id = this.session().repositoryId;
-    // Git has its own message for a merge or a rebase, and an amend keeps one.
-    if (this.busy() || this.amend() || this.session().workingCopy().sequence) return;
+    const check = ++this.stagedCheck;
     const staged = await CommitMessageService.Staged(id).catch(() => undefined);
-    if (staged === undefined || id !== this.session().repositoryId) return;
-    if (staged === (this.generatedFor.get(id) ?? '') || !this.replaceable()) return;
+    if (staged === undefined || check !== this.stagedCheck) return;
+    if (!this.autoGenerate() || !this.mayDraft()) return;
+    // The working copy is also reported when nothing staged changed: a wait or
+    // a request for the same changes goes on.
+    if (staged === (this.generatedFor.get(id) ?? '')) return;
     this.cancelGeneration();
     if (!staged) {
       // Everything was unstaged: the draft no longer describes anything.
@@ -249,7 +256,25 @@ export class CommitBox {
       return;
     }
     this.generatedFor.set(id, staged);
-    await this.requestMessage(false);
+    this.generating.set(true);
+    this.generateTimer = setTimeout(() => {
+      if (this.mayDraft()) {
+        void this.requestMessage(false);
+      } else {
+        this.generatedFor.delete(id);
+        this.cancelGeneration();
+      }
+    }, GENERATE_DELAY);
+  }
+
+  /**
+   * Whether a message may be drafted unasked: Git has its own for a merge or a
+   * rebase, an amend keeps one, and what the user wrote is never replaced.
+   */
+  private mayDraft(): boolean {
+    return (
+      !this.busy() && !this.amend() && !this.session().workingCopy().sequence && this.replaceable()
+    );
   }
 
   private async requestMessage(amend: boolean): Promise<void> {
@@ -275,7 +300,9 @@ export class CommitBox {
     }
   }
 
+  /** Stops a request on its way, or the wait before one. */
   private cancelGeneration(): void {
+    clearTimeout(this.generateTimer);
     const request = this.generation;
     this.generation = undefined;
     this.generating.set(false);
@@ -309,7 +336,7 @@ export class CommitBox {
 
   protected async commit(): Promise<void> {
     if (!this.canCommit()) return;
-    clearTimeout(this.generateTimer);
+    this.stagedCheck++;
     this.cancelGeneration();
     const id = this.session().repositoryId;
     const branch = this.branch();
