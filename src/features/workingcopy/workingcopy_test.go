@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"slophaus/src/domain"
@@ -63,6 +64,26 @@ func TestStatusStageCommit(t *testing.T) {
 	}
 	if _, err := service.Commit(ctx, "r", CommitOptions{Message: " "}, false); !failures.Is(err, failures.KindInvalidInput) {
 		t.Fatalf("empty message err = %v", err)
+	}
+}
+
+// A status that needs git-lfs and does not find it fails, and says so.
+func TestStatusWithoutGitLFS(t *testing.T) {
+	gittest.Isolate(t)
+	directory := gittest.NewRepository(t)
+	gittest.Commit(t, directory, "add", map[string]string{"art.bin": "one\n", ".gitattributes": "*.bin filter=lfs\n"})
+	config, err := os.OpenFile(filepath.Join(directory, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = config.WriteString("[filter \"lfs\"]\n\tclean = \"echo 'git-lfs: command not found' >&2; exit 127\"\n\trequired = true\n")
+	config.Close()
+	gittest.WriteFile(t, directory, "art.bin", "two\n")
+	service, _ := newService(t, directory)
+
+	_, err = service.Status(context.Background(), "r")
+	if !failures.Is(err, failures.KindGitFailed) || !strings.Contains(err.Error(), "uses Git LFS, but git-lfs was not found") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

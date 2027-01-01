@@ -18,6 +18,7 @@ import { Service as StashesService } from '@backend/features/stashes';
 import { Service as SynchronizationService } from '@backend/features/synchronization';
 import { Service as WorkingCopyService } from '@backend/features/workingcopy';
 import { Service as WorktreesService } from '@backend/features/worktrees';
+import { readFailure } from '@core/runtime/failure';
 import { layOutGraph, type GraphRow } from '@shared/graph/commit-graph';
 
 /** The views of a repository tab. */
@@ -82,6 +83,11 @@ export class RepositorySession {
     references: [],
   });
   readonly workingCopy = signal<WorkingCopy>(EMPTY_WORKING_COPY);
+  /** False until the status was read once: an empty working copy is not a clean one. */
+  readonly workingCopyRead = signal(false);
+  /** Why the last read of the status failed, "" when it did not. */
+  readonly workingCopyFailure = signal('');
+  private workingCopyReads = 0;
   readonly stashes = signal<Stash[]>([]);
   readonly remotes = signal<Remote[]>([]);
   readonly worktrees = signal<Worktree[]>([]);
@@ -194,8 +200,18 @@ export class RepositorySession {
   }
 
   async refreshWorkingCopy(): Promise<void> {
-    const workingCopy = await WorkingCopyService.Status(this.repositoryId).catch(() => undefined);
+    const read = ++this.workingCopyReads;
+    let failure = '';
+    const workingCopy = await WorkingCopyService.Status(this.repositoryId).catch((error) => {
+      failure = readFailure(error).message || 'Git could not read the status.';
+      return undefined;
+    });
+    // A newer read says whether it still fails.
+    if (read === this.workingCopyReads) {
+      this.workingCopyFailure.set(failure);
+    }
     if (workingCopy) {
+      this.workingCopyRead.set(true);
       this.workingCopy.set(workingCopy);
       this.forgetConfirmationOffBranch(workingCopy.branch);
       this.keepSelectionsValid();

@@ -13,6 +13,15 @@
     />
   </div>
   <div class="scroll">
+    @if (session().workingCopyFailure(); as failure) {
+      <div class="failure" role="alert">
+        <strong>Could not read the changes.</strong>
+        <span>{{ failure }}</span>
+        <button type="button" class="button small" (click)="session().refreshWorkingCopy()">
+          Try again
+        </button>
+      </div>
+    }
     @if (conflicts().length) {
       <app-file-list
         title="Conflicts"
@@ -73,8 +82,16 @@
         (menu)="menus.fileMenu($event.event, session(), $event.entry, false)"
       />
     }
-    @if (combined().length === 0 && conflicts().length === 0) {
-      <div class="clean">Nothing to commit. The working copy is clean.</div>
+    @if (combined().length === 0 && conflicts().length === 0 && !session().workingCopyFailure()) {
+      <div class="clean">
+        @if (!session().workingCopyRead()) {
+          Looking for changes…
+        } @else if (filter() && session().changeCount() > 0) {
+          No changed files match the filter.
+        } @else {
+          Nothing to commit. The working copy is clean.
+        }
+      </div>
     }
   </div>
   @if (partlyStaged().length && !single()) {

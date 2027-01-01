@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"slophaus/src/domain"
+	"slophaus/src/features/operations"
+	"slophaus/src/shared/failures"
 	"slophaus/src/shared/gitchanges"
 	"slophaus/src/shared/gitcommand"
 	"slophaus/src/shared/gitsequence"
@@ -32,7 +34,7 @@ func (service *Service) Status(ctx context.Context, repositoryID string) (domain
 	}
 	output, err := runner.Run(ctx, gitstatus.Arguments...)
 	if err != nil {
-		return domain.WorkingCopy{}, gitFailure("could not read the status", err)
+		return domain.WorkingCopy{}, statusFailure(err)
 	}
 	status := gitstatus.Parse(output)
 	workingCopy := domain.WorkingCopy{
@@ -73,6 +75,17 @@ func (service *Service) Status(ctx context.Context, repositoryID string) (domain
 		}
 	}
 	return workingCopy, nil
+}
+
+// statusFailure says why git could not read the status. A repository that uses
+// Git LFS needs git-lfs for it, and git's own message hides that.
+func statusFailure(err error) error {
+	if commandError, ok := gitcommand.AsCommandError(err); ok {
+		if message := operations.Describe(commandError.Output); message != "" {
+			return failures.Wrap(failures.KindGitFailed, message, err)
+		}
+	}
+	return gitFailure("could not read the status", err)
 }
 
 func statusOf(letter byte) domain.FileChangeStatus {
