@@ -117,12 +117,13 @@ func TestOperationsOnOneRepositoryRunOneAtATime(t *testing.T) {
 
 func TestClassify(t *testing.T) {
 	cases := map[string]failures.Kind{
-		"fatal: Authentication failed for 'https://x'":                                     failures.KindAuthenticationFailed,
-		"fatal: unable to access 'https://x/': Could not resolve host: x":                  failures.KindHostUnreachable,
-		" ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs": failures.KindPushRejected,
-		"CONFLICT (content): Merge conflict in a.txt\nAutomatic merge failed":              failures.KindConflicts,
-		"fatal: Unable to create '/x/.git/index.lock': File exists.":                       failures.KindIndexLocked,
-		"error: src refspec main does not match any":                                       failures.KindUnbornBranch,
+		"fatal: Authentication failed for 'https://x'":                                                   failures.KindAuthenticationFailed,
+		"fatal: unable to access 'https://x/': Could not resolve host: x":                                failures.KindHostUnreachable,
+		" ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs":               failures.KindPushRejected,
+		"CONFLICT (content): Merge conflict in a.txt\nAutomatic merge failed":                            failures.KindConflicts,
+		"fatal: Unable to create '/x/.git/index.lock': File exists.":                                     failures.KindIndexLocked,
+		"error: src refspec main does not match any":                                                     failures.KindUnbornBranch,
+		"git-lfs filter-process: git-lfs: command not found\nfatal: the remote end hung up unexpectedly": failures.KindHookFailed,
 		"something else": failures.KindGitFailed,
 	}
 	for output, want := range cases {
@@ -172,6 +173,11 @@ func TestDescribe(t *testing.T) {
 		"To origin\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone":                                                                                                "The remote has commits on main that you don't have yet. Pull, then push again.",
 		"remote: error: GH006: Protected branch update failed for refs/heads/main.\nTo origin\n!\trefs/heads/main:refs/heads/main\t[remote rejected] (protected branch hook declined)": "The remote rejected main (protected branch hook declined): GH006: Protected branch update failed for refs/heads/main.",
 		"remote: GitLab: You are not allowed to push code to this project.\nfatal: Could not read from remote repository.":                                                             "The remote said: GitLab: You are not allowed to push code to this project.",
+		"This repository is configured for Git LFS but 'git-lfs' was not found on your path.\n\nerror: failed to push some refs to 'github.com:owner/name.git'":                        "This repository uses Git LFS, but git-lfs was not found. Install git-lfs, then try again.",
+		"git-lfs filter-process: git-lfs: command not found\nfatal: the remote end hung up unexpectedly":                                                                               "This repository uses Git LFS, but git-lfs was not found. Install git-lfs, then try again.",
+		"2 tests failed\nerror: failed to push some refs to 'github.com:owner/name.git'":                                                                                               "The pre-push hook stopped the push. The details show what it printed.",
+		"fatal: the remote end hung up unexpectedly\nerror: failed to push some refs to 'github.com:owner/name.git'":                                                                   "",
+		"error: src refspec x does not match any\nerror: failed to push some refs to 'github.com:owner/name.git'":                                                                      "",
 		"error: pathspec 'x' did not match any file(s) known to git":                                                                                                                   "",
 	}
 	for output, want := range cases {

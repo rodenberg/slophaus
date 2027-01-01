@@ -19,6 +19,8 @@ import { Icon } from './icon';
       color: var(--color-text-strong);
       font-size: var(--text-lg);
       font-weight: 500;
+      /* Wails does not drag by inline text, so presses go to the bar behind. */
+      pointer-events: none;
     }
     /* Leaves room for the macOS window buttons. */
     :host(.inset) {

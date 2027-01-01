@@ -16,6 +16,7 @@ var classification = []struct {
 	kind    failures.Kind
 	pattern *regexp.Regexp
 }{
+	{failures.KindHookFailed, largeFilesMissing},
 	{failures.KindAuthenticationFailed, regexp.MustCompile(`(?i)authentication failed|could not read (username|password)|permission denied \(publickey|invalid username or password|terminal prompts disabled|access denied|HTTP Basic: Access denied`)},
 	{failures.KindHostUnreachable, regexp.MustCompile(`(?i)could not resolve host|connection refused|network is unreachable|operation timed out|connection timed out|could not connect|no route to host|Could not read from remote repository`)},
 	{failures.KindPushRejected, regexp.MustCompile(`(?i)\[rejected\]|failed to push some refs|non-fast-forward|\(fetch first\)|stale info`)},
@@ -88,6 +89,14 @@ func CleanOutput(output string) string {
 	return strings.TrimSpace(strings.Join(cleaned, "\n"))
 }
 
+// largeFilesMissing matches the hooks and the filter of a repository that
+// uses Git LFS when git-lfs is not found.
+var largeFilesMissing = regexp.MustCompile(`'git-lfs' was not found on your path|git-lfs: command not found|git: 'lfs' is not a git command`)
+
+// pushFailed is git's last line when a push fails. Alone, without a fatal
+// error or a refused branch, it means the pre-push hook stopped the push.
+const pushFailed = "error: failed to push some refs"
+
 var (
 	pushProtection  = regexp.MustCompile(`(?i)push cannot contain secrets|GH009|GH013.*secret`)
 	secretType      = regexp.MustCompile(`(?m)^remote:\s*[—-]{2}\s+(.+?)\s+[—-]{3,}\s*$`)
@@ -104,6 +113,9 @@ var (
 func Describe(output string) string {
 	if pushProtection.MatchString(output) {
 		return describePushProtection(output)
+	}
+	if largeFilesMissing.MatchString(output) {
+		return "This repository uses Git LFS, but git-lfs was not found. Install git-lfs, then try again."
 	}
 	branch, why := "", ""
 	if match := porcelainReject.FindStringSubmatch(output); match != nil {
@@ -127,8 +139,23 @@ func Describe(output string) string {
 		return "The remote rejected " + branch + ": " + why + "."
 	case said != "":
 		return "The remote said: " + said
+	case stoppedByHook(output):
+		return "The pre-push hook stopped the push. The details show what it printed."
 	}
 	return ""
+}
+
+func stoppedByHook(output string) bool {
+	failed := false
+	for _, line := range strings.Split(output, "\n") {
+		switch line = strings.TrimSpace(line); {
+		case strings.HasPrefix(line, pushFailed):
+			failed = true
+		case strings.HasPrefix(line, "error: "), strings.HasPrefix(line, "fatal: "), strings.HasPrefix(line, "!"):
+			return false
+		}
+	}
+	return failed
 }
 
 func describePushProtection(output string) string {

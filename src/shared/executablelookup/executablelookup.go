@@ -74,6 +74,13 @@ func SearchPath() string {
 	return strings.Join(entries, string(os.PathListSeparator))
 }
 
+// ApplySearchPath makes SearchPath the PATH of this process, so the programs it
+// starts find the same tools: git runs hooks and filters, such as git-lfs, by
+// name.
+func ApplySearchPath() error {
+	return os.Setenv("PATH", SearchPath())
+}
+
 // Find returns the absolute path of the named executable.
 func Find(name string) (string, error) {
 	if filepath.IsAbs(name) {

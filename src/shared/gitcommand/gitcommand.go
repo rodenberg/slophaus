@@ -296,20 +296,23 @@ func (commandError *CommandError) Error() string {
 // Reason returns what git said went wrong: its first error, else its fatal
 // message, else its first line. A failed checkout repeats one error per file.
 func (commandError *CommandError) Reason() string {
-	var firstError, fatal, firstLine string
+	var firstError, fatal, summary, firstLine string
 	for _, line := range strings.Split(commandError.Output, "\n") {
 		line = strings.TrimSpace(line)
 		switch {
 		case line == "":
 		case strings.HasPrefix(line, "fatal: "):
 			fatal = strings.TrimPrefix(line, "fatal: ")
+		case strings.HasPrefix(line, "error: failed to push some refs"):
+			// Ends every failed push and never says why.
+			summary = strings.TrimPrefix(line, "error: ")
 		case firstError == "" && strings.HasPrefix(line, "error: "):
 			firstError = strings.TrimPrefix(line, "error: ")
 		case firstLine == "":
 			firstLine = line
 		}
 	}
-	for _, candidate := range []string{firstError, fatal, firstLine} {
+	for _, candidate := range []string{firstError, fatal, summary, firstLine} {
 		if candidate != "" {
 			return candidate
 		}

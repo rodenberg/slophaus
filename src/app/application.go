@@ -14,7 +14,9 @@ import (
 
 	"slophaus/src/domain"
 	"slophaus/src/features/updates"
+	"slophaus/src/features/windowing"
 	"slophaus/src/shared/eventbus"
+	"slophaus/src/shared/executablelookup"
 )
 
 const (
@@ -26,11 +28,17 @@ const (
 	mainWindowHeight    = 900
 	mainWindowMinWidth  = 960
 	mainWindowMinHeight = 600
+
+	// titleBarHeight is --title-bar-height of the frontend's styles.
+	titleBarHeight = 52
 )
 
 // Run creates the Wails application and blocks until the last window is
 // closed. A path given on the command line is opened as a repository.
 func Run(frontendAssets embed.FS, arguments []string) error {
+	if err := executablelookup.ApplySearchPath(); err != nil {
+		return err
+	}
 	featureServices, err := newServices()
 	if err != nil {
 		return err
@@ -74,6 +82,11 @@ func Run(frontendAssets embed.FS, arguments []string) error {
 	forwardDroppedFolders(featureServices, window)
 	window.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) {
 		featureServices.bus.Publish(eventWindowFocused, struct{}{})
+	})
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		application.InvokeSync(func() {
+			windowing.DragFromBackground(window.NativeWindow(), titleBarHeight)
+		})
 	})
 	return instance.Run()
 }

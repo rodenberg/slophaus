@@ -82,6 +82,9 @@ import { ViewPreferences } from '@core/preferences/view-preferences';
       display: flex;
       justify-content: flex-end;
       gap: 4px;
+    }
+    /* Only the buttons themselves: the room beside them moves the window. */
+    app-icon-button {
       --wails-draggable: no-drag;
     }
     .bell {

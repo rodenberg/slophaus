@@ -73,6 +73,12 @@ import { Icon } from '@shared/icon';
       height: var(--tabs-height);
       padding: 0 12px;
       overflow-x: auto;
+      /* The room beside the tabs moves the window; the tabs reorder. */
+      --wails-draggable: drag;
+    }
+    .tab,
+    .add {
+      --wails-draggable: no-drag;
     }
     .tab {
       display: flex;

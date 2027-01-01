@@ -8,6 +8,7 @@ import (
 
 	"slophaus/src/features/integration"
 	"slophaus/src/features/prompts"
+	"slophaus/src/shared/executablelookup"
 	"slophaus/src/shared/helperchannel"
 )
 
@@ -19,6 +20,11 @@ type lifecycle struct {
 
 // ServiceStartup is called by Wails when the application starts.
 func (component *lifecycle) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	// The login shell may take seconds; Run already applied the usual folders.
+	go func() {
+		executablelookup.LoadLoginShellPath(ctx)
+		_ = executablelookup.ApplySearchPath()
+	}()
 	return component.services.start(ctx)
 }
 

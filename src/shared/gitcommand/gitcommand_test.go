@@ -18,6 +18,10 @@ func TestReason(t *testing.T) {
 			output: "Preparing worktree (new branch 'feature')\nfatal: 'feature' is already checked out",
 			want:   "'feature' is already checked out",
 		},
+		"the cause of a failed push": {
+			output: "fatal: the remote end hung up unexpectedly\nerror: failed to push some refs to 'github.com:owner/name.git'",
+			want:   "the remote end hung up unexpectedly",
+		},
 		"the first line otherwise": {
 			output: "\nsomething went wrong\nmore details",
 			want:   "something went wrong",
