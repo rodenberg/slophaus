@@ -128,9 +128,9 @@ export class SequenceBanner {
   }
 
   protected async resume(): Promise<void> {
-    await this.operations.runOutcome('Finish git flow', () =>
-      GitFlowService.Resume(this.session().repositoryId),
-    );
-    this.flowPending.set('');
+    const id = this.session().repositoryId;
+    await this.operations.runOutcome('Finish git flow', () => GitFlowService.Resume(id));
+    const title = await GitFlowService.Pending(id);
+    if (id === this.session().repositoryId) this.flowPending.set(title ?? '');
   }
 }

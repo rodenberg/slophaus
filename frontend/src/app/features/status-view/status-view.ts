@@ -230,17 +230,27 @@ export class StatusView {
         await this.operations.run('Unstage', () => WorkingCopyService.Unstage(id, patch));
         break;
       case 'discard': {
+        // The one hunk of a new file is the whole file.
+        const untracked = this.session()
+          .workingCopy()
+          .unstaged?.some((entry) => entry.path === patch.path && entry.status === 'untracked');
+        if (untracked && !action.lines.length) {
+          this.discard({ path: selection.path } as StatusEntry);
+          break;
+        }
+        const kept = this.settings.bool('safety.stashBeforeDestructive')
+          ? ' A safety copy is kept.'
+          : '';
         const confirmed = await this.dialogs.confirm({
           title: action.lines.length ? 'Discard these lines?' : 'Discard this hunk?',
-          message: `The change to ${selection.path} is thrown away. A safety copy is kept.`,
+          message: `The change to ${selection.path} is thrown away.${kept}`,
           confirm: 'Discard',
           danger: true,
         });
         if (confirmed) {
-          const done = await this.operations.run('Discard', () =>
+          await this.actions.runUndoable(id, 'Discard', 'Discarded lines', () =>
             WorkingCopyService.Discard(id, patch),
           );
-          if (done !== undefined) this.actions.offerUndo('Discarded lines');
         }
         break;
       }

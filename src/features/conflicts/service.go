@@ -108,12 +108,12 @@ func (service *Service) TakeSide(ctx context.Context, repositoryID string, paths
 	commands := []domain.PlannedCommand{}
 	for _, path := range paths {
 		if _, err := runner.Run(ctx, "cat-file", "-e", ":"+stage+":"+path); err != nil {
-			commands = append(commands, domain.PlannedCommand{Arguments: []string{"rm", "--quiet", "--", path}, Note: "Deleted on that side"})
+			commands = append(commands, domain.PlannedCommand{Arguments: []string{"rm", "--quiet", "--", gitcommand.LiteralPath(path)}, Note: "Deleted on that side"})
 			continue
 		}
 		commands = append(commands,
-			domain.PlannedCommand{Arguments: []string{"checkout", "--" + side, "--", path}},
-			domain.PlannedCommand{Arguments: []string{"add", "--", path}})
+			domain.PlannedCommand{Arguments: []string{"checkout", "--" + side, "--", gitcommand.LiteralPath(path)}},
+			domain.PlannedCommand{Arguments: []string{"add", "--", gitcommand.LiteralPath(path)}})
 	}
 	return service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "conflict", Title: "Take " + side + " for " + describe(paths), Commands: commands,
@@ -143,13 +143,13 @@ func (service *Service) MarkResolved(ctx context.Context, repositoryID string, p
 		}
 		content, err := os.ReadFile(full)
 		if os.IsNotExist(err) {
-			commands = append(commands, domain.PlannedCommand{Arguments: []string{"rm", "--quiet", "--cached", "--", path}})
+			commands = append(commands, domain.PlannedCommand{Arguments: []string{"rm", "--quiet", "--cached", "--", gitcommand.LiteralPath(path)}})
 			continue
 		}
 		if !force && countMarkers(string(content)) > 0 {
 			return domain.Outcome{}, failures.New(failures.KindConflicts, path+" still has conflict markers")
 		}
-		commands = append(commands, domain.PlannedCommand{Arguments: []string{"add", "--", path}})
+		commands = append(commands, domain.PlannedCommand{Arguments: []string{"add", "--", gitcommand.LiteralPath(path)}})
 	}
 	return service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "conflict", Title: "Mark " + describe(paths) + " resolved", Commands: commands,
@@ -161,7 +161,7 @@ func (service *Service) MarkResolved(ctx context.Context, repositoryID string, p
 func (service *Service) MarkUnresolved(ctx context.Context, repositoryID string, path string) (domain.Outcome, error) {
 	return service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "conflict", Title: "Reopen " + path,
-		Commands: []domain.PlannedCommand{{Arguments: []string{"checkout", "--merge", "--", path}, Destructive: true}},
+		Commands: []domain.PlannedCommand{{Arguments: []string{"checkout", "--merge", "--", gitcommand.LiteralPath(path)}, Destructive: true}},
 		Changes:  []string{domain.PartWorkingCopy},
 	}, false)
 }

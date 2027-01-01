@@ -94,10 +94,19 @@ func (settings Settings) List(_ string, key string) []string {
 type NoSafety struct{ Snapshots int }
 
 // Snapshot counts the calls.
-func (safety *NoSafety) Snapshot(context.Context, string, string) (string, error) {
+func (safety *NoSafety) Snapshot(context.Context, string, string, ...string) (string, error) {
 	safety.Snapshots++
 	return "", nil
 }
+
+// SnapshotReset counts the calls too.
+func (safety *NoSafety) SnapshotReset(context.Context, string, string) (string, error) {
+	safety.Snapshots++
+	return "", nil
+}
+
+// Seal does nothing.
+func (safety *NoSafety) Seal(context.Context, string) {}
 
 // Record does nothing.
 func (safety *NoSafety) Record(string, string, string, string) error { return nil }

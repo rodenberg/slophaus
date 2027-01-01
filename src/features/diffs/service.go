@@ -121,9 +121,9 @@ func (service *Service) File(ctx context.Context, repositoryID string, source So
 // diffArguments builds the git command of a source. The second result is
 // true for commands that exit with 1 when there are differences.
 func diffArguments(source Source, options Options) ([]string, bool) {
-	paths := []string{"--", source.Path}
+	paths := []string{"--", gitcommand.LiteralPath(source.Path)}
 	if source.PreviousPath != "" && source.PreviousPath != source.Path {
-		paths = append(paths, source.PreviousPath)
+		paths = append(paths, gitcommand.LiteralPath(source.PreviousPath))
 	}
 	base := append([]string{"diff"}, options.arguments()...)
 	switch source.Kind {

@@ -55,7 +55,7 @@ func CommitArguments(options CommitOptions) []string {
 		arguments = append(arguments, "--allow-empty")
 	}
 	if len(options.Paths) > 0 {
-		arguments = append(append(arguments, "--only", "--"), options.Paths...)
+		arguments = append(append(arguments, "--only", "--"), gitcommand.LiteralPaths(options.Paths)...)
 	}
 	return arguments
 }

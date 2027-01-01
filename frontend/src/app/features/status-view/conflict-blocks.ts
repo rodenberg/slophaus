@@ -8,19 +8,26 @@ export type ConflictBlock =
       theirs: string[];
       oursLabel: string;
       theirsLabel: string;
+      /** What ends the marker lines before the newline: "\r" in a CRLF file. */
+      lineEnd: '' | '\r';
     };
 
 /**
  * Splits a file as git left it into plain runs and conflict blocks, reading
- * the <<<<<<<, ||||||| (diff3), ======= and >>>>>>> markers.
+ * the <<<<<<<, ||||||| (diff3), ======= and >>>>>>> markers. Lines keep the
+ * carriage return of a CRLF file, so it is written back as it was.
  */
 export function parseConflicts(content: string): ConflictBlock[] {
   const blocks: ConflictBlock[] = [];
   let text: string[] = [];
   let conflict: Extract<ConflictBlock, { kind: 'conflict' }> | undefined;
   let side: 'ours' | 'base' | 'theirs' = 'ours';
+  // The lines of the block being read, in case it is never closed.
+  let raw: string[] = [];
   for (const line of content.split('\n')) {
-    if (!conflict && line.startsWith('<<<<<<< ')) {
+    const marker = line.endsWith('\r') ? line.slice(0, -1) : line;
+    raw.push(line);
+    if (!conflict && marker.startsWith('<<<<<<< ')) {
       if (text.length) blocks.push({ kind: 'text', lines: text });
       text = [];
       conflict = {
@@ -28,17 +35,19 @@ export function parseConflicts(content: string): ConflictBlock[] {
         ours: [],
         base: undefined,
         theirs: [],
-        oursLabel: line.slice(8),
+        oursLabel: marker.slice(8),
         theirsLabel: '',
+        lineEnd: marker === line ? '' : '\r',
       };
+      raw = [line];
       side = 'ours';
-    } else if (conflict && line.startsWith('||||||| ')) {
+    } else if (conflict && side === 'ours' && marker.startsWith('||||||| ')) {
       conflict.base = [];
       side = 'base';
-    } else if (conflict && line === '=======') {
+    } else if (conflict && side !== 'theirs' && marker === '=======') {
       side = 'theirs';
-    } else if (conflict && line.startsWith('>>>>>>> ')) {
-      conflict.theirsLabel = line.slice(8);
+    } else if (conflict && side === 'theirs' && marker.startsWith('>>>>>>> ')) {
+      conflict.theirsLabel = marker.slice(8);
       blocks.push(conflict);
       conflict = undefined;
     } else if (conflict) {
@@ -50,7 +59,7 @@ export function parseConflicts(content: string): ConflictBlock[] {
   }
   if (conflict) {
     // An unclosed block is kept as text, so nothing is lost.
-    text.push('<<<<<<< ' + conflict.oursLabel, ...conflict.ours, '=======', ...conflict.theirs);
+    text.push(...raw);
   }
   if (text.length) blocks.push({ kind: 'text', lines: text });
   return blocks;
@@ -63,9 +72,10 @@ export function writeBlocks(blocks: ConflictBlock[]): string {
     if (block.kind === 'text') {
       lines.push(...block.lines);
     } else {
-      lines.push('<<<<<<< ' + block.oursLabel, ...block.ours);
-      if (block.base) lines.push('||||||| base', ...block.base);
-      lines.push('=======', ...block.theirs, '>>>>>>> ' + block.theirsLabel);
+      const end = block.lineEnd;
+      lines.push('<<<<<<< ' + block.oursLabel + end, ...block.ours);
+      if (block.base) lines.push('||||||| base' + end, ...block.base);
+      lines.push('=======' + end, ...block.theirs, '>>>>>>> ' + block.theirsLabel + end);
     }
   }
   return lines.join('\n');

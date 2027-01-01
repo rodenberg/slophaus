@@ -27,9 +27,11 @@ type Settings interface {
 	Bool(repositoryID string, key string) bool
 }
 
-// Safety keeps what a discard removes.
+// Safety keeps what a discard removes. Snapshot comes before the action and
+// Seal after it, with the entry Snapshot returned.
 type Safety interface {
-	Snapshot(ctx context.Context, repositoryID string, title string) (string, error)
+	Snapshot(ctx context.Context, repositoryID string, title string, untracked ...string) (string, error)
+	Seal(ctx context.Context, id string)
 }
 
 // Service is the frontend facade of the working copy.
@@ -60,7 +62,7 @@ func (service *Service) submit(ctx context.Context, repositoryID string, title s
 }
 
 func pathArguments(command []string, paths []string) []string {
-	return append(append(command, "--"), paths...)
+	return append(append(command, "--"), gitcommand.LiteralPaths(paths)...)
 }
 
 // StageFiles adds files to the index, deletions and untracked files included.
@@ -139,7 +141,7 @@ func (service *Service) Stage(ctx context.Context, repositoryID string, patch Li
 	}
 	commands := []domain.PlannedCommand{}
 	if patch.Status == string(domain.FileChangeStatusUntracked) {
-		commands = append(commands, domain.PlannedCommand{Arguments: []string{"add", "--intent-to-add", "--", patch.Path}})
+		commands = append(commands, domain.PlannedCommand{Arguments: []string{"add", "--intent-to-add", "--", gitcommand.LiteralPath(patch.Path)}})
 	}
 	commands = append(commands, domain.PlannedCommand{Arguments: []string{"apply", "--cached", "--recount", "--whitespace=nowarn", "-"}, Input: text})
 	return service.submit(ctx, repositoryID, "Stage lines of "+patch.Path, commands...)
@@ -156,15 +158,35 @@ func (service *Service) Unstage(ctx context.Context, repositoryID string, patch 
 }
 
 // Discard removes a hunk, or lines of it, of the unstaged diff from the
-// file on disk, after a safety stash.
+// file on disk, after a safety stash. The one hunk of an untracked file is
+// the whole file, so it is discarded as a file.
 func (service *Service) Discard(ctx context.Context, repositoryID string, patch LinePatch) error {
 	text, err := patch.build(true)
 	if err != nil {
 		return err
 	}
-	if _, err := service.safety.Snapshot(ctx, repositoryID, "Discard lines of "+patch.Path); err != nil {
+	runner, err := service.git.Reader(repositoryID)
+	if err != nil {
 		return err
 	}
+	tracked, err := runner.Run(ctx, "ls-files", "--", gitcommand.LiteralPath(patch.Path))
+	if err != nil {
+		return gitFailure("could not look up "+patch.Path, err)
+	}
+	untracked := []string{}
+	if tracked == "" {
+		if len(patch.Lines) == 0 {
+			_, err := service.DiscardFiles(ctx, repositoryID, []string{patch.Path}, false)
+			return err
+		}
+		// A safety stash leaves untracked files out unless they are named.
+		untracked = append(untracked, patch.Path)
+	}
+	entry, err := service.safety.Snapshot(ctx, repositoryID, "Discard lines of "+patch.Path, untracked...)
+	if err != nil {
+		return err
+	}
+	defer service.safety.Seal(ctx, entry)
 	return service.submit(ctx, repositoryID, "Discard lines of "+patch.Path,
 		domain.PlannedCommand{Arguments: []string{"apply", "--reverse", "--recount", "--whitespace=nowarn", "-"}, Input: text, Destructive: true})
 }
@@ -251,10 +273,12 @@ func (service *Service) DiscardFiles(ctx context.Context, repositoryID string, p
 			return nil
 		},
 	}
-	if !preview && len(tracked) > 0 {
-		if _, err := service.safety.Snapshot(ctx, repositoryID, describe("Discard", tracked)); err != nil {
+	if kept := append(append([]string{}, tracked...), newFiles...); !preview && len(kept) > 0 {
+		entry, err := service.safety.Snapshot(ctx, repositoryID, describe("Discard", kept))
+		if err != nil {
 			return domain.Outcome{}, err
 		}
+		defer service.safety.Seal(ctx, entry)
 	}
 	return service.git.Submit(ctx, request, preview)
 }
@@ -345,13 +369,15 @@ func (service *Service) RemoveFiles(ctx context.Context, repositoryID string, pa
 func (service *Service) ResetFile(ctx context.Context, repositoryID string, path string, commit string, preview bool) (domain.Outcome, error) {
 	request := domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "reset", Title: "Reset " + path + " to " + short(commit),
-		Commands: []domain.PlannedCommand{{Arguments: []string{"checkout", commit, "--", path}, Destructive: true}},
+		Commands: []domain.PlannedCommand{{Arguments: []string{"checkout", commit, "--", gitcommand.LiteralPath(path)}, Destructive: true}},
 		Changes:  []string{domain.PartWorkingCopy},
 	}
 	if !preview {
-		if _, err := service.safety.Snapshot(ctx, repositoryID, request.Title); err != nil {
+		entry, err := service.safety.Snapshot(ctx, repositoryID, request.Title)
+		if err != nil {
 			return domain.Outcome{}, err
 		}
+		defer service.safety.Seal(ctx, entry)
 	}
 	return service.git.Submit(ctx, request, preview)
 }

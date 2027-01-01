@@ -12,6 +12,7 @@ import (
 	"slophaus/src/shared/failures"
 	"slophaus/src/shared/gitcommand"
 	"slophaus/src/shared/gitconfiguration"
+	"slophaus/src/shared/gitsequence"
 )
 
 // Kinds of git flow branches.
@@ -35,10 +36,16 @@ type Service struct {
 	pending map[string]pendingFinish
 }
 
-// pendingFinish is the rest of a finish that stopped on a conflict.
+// pendingFinish is the rest of a finish that stopped on a conflict. Once the
+// stopped merge or rebase is concluded, the commit contained is part of the
+// branch container; after an abort it is not, and the rest must not run, as
+// it deletes the branch. Both are empty for a squash, whose next command is
+// the commit itself.
 type pendingFinish struct {
-	title    string
-	commands []domain.PlannedCommand
+	title     string
+	commands  []domain.PlannedCommand
+	contained string
+	container string
 }
 
 // NewService returns the git flow service.
@@ -318,18 +325,81 @@ func (service *Service) run(ctx context.Context, repositoryID string, title stri
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	if err != nil && !preview && failures.Is(err, failures.KindConflicts) && done+1 < len(commands) {
-		service.pending[repositoryID] = pendingFinish{title: title, commands: commands[done+1:]}
+		contained, container := service.conclusion(ctx, repositoryID, commands[done])
+		service.pending[repositoryID] = pendingFinish{title: title, commands: commands[done+1:], contained: contained, container: container}
 	} else if !preview {
 		delete(service.pending, repositoryID)
 	}
 	return outcome, err
 }
 
-// Pending returns the title of a finish that waits for Resume, or "".
-func (service *Service) Pending(repositoryID string) string {
+// conclusion returns what tells that a stopped merge or rebase went through:
+// the first commit is then an ancestor of the second branch.
+func (service *Service) conclusion(ctx context.Context, repositoryID string, stopped domain.PlannedCommand) (string, string) {
+	runner, err := service.git.Reader(repositoryID)
+	if err != nil {
+		return "", ""
+	}
+	arguments := stopped.Arguments
+	last := arguments[len(arguments)-1]
+	switch {
+	case arguments[0] == "rebase":
+		return resolve(ctx, runner, arguments[len(arguments)-2]), last
+	case arguments[0] == "merge" && arguments[1] != "--squash":
+		output, _ := runner.Run(ctx, "symbolic-ref", "--quiet", "--short", "HEAD")
+		return resolve(ctx, runner, last), strings.TrimSpace(output)
+	}
+	return "", ""
+}
+
+func resolve(ctx context.Context, runner *gitcommand.Runner, branch string) string {
+	output, _ := runner.Run(ctx, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	return strings.TrimSpace(output)
+}
+
+// concluded tells whether the merge or rebase a finish stopped on went
+// through. It did not after an abort, nor while it is still in progress.
+func (pending pendingFinish) concluded(ctx context.Context, runner *gitcommand.Runner) bool {
+	if pending.contained == "" && pending.container == "" {
+		return true
+	}
+	_, err := runner.Run(ctx, "merge-base", "--is-ancestor", pending.contained, "refs/heads/"+pending.container)
+	return err == nil
+}
+
+// inProgress tells whether a merge, rebase or conflict still waits.
+func inProgress(ctx context.Context, runner *gitcommand.Runner) bool {
+	if output, _ := runner.Run(ctx, "ls-files", "--unmerged"); output != "" {
+		return true
+	}
+	output, err := runner.Run(ctx, "rev-parse", "--absolute-git-dir")
+	return err == nil && gitsequence.Read(strings.TrimSpace(output)) != nil
+}
+
+// Pending returns the title of a finish that waits for Resume, or "". A
+// finish whose merge was aborted is forgotten.
+func (service *Service) Pending(ctx context.Context, repositoryID string) string {
+	service.mutex.Lock()
+	pending, found := service.pending[repositoryID]
+	service.mutex.Unlock()
+	if !found {
+		return ""
+	}
+	runner, err := service.git.Reader(repositoryID)
+	if err != nil || inProgress(ctx, runner) {
+		return pending.title
+	}
+	if !pending.concluded(ctx, runner) {
+		service.forget(repositoryID)
+		return ""
+	}
+	return pending.title
+}
+
+func (service *Service) forget(repositoryID string) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	return service.pending[repositoryID].title
+	delete(service.pending, repositoryID)
 }
 
 // Resume runs the rest of a finish that stopped on a conflict, once the
@@ -340,6 +410,17 @@ func (service *Service) Resume(ctx context.Context, repositoryID string) (domain
 	service.mutex.Unlock()
 	if !found {
 		return domain.Outcome{}, failures.New(failures.KindNotFound, "no git flow finish is waiting")
+	}
+	runner, err := service.git.Reader(repositoryID)
+	if err != nil {
+		return domain.Outcome{}, err
+	}
+	if inProgress(ctx, runner) {
+		return domain.Outcome{}, failures.New(failures.KindSequenceInProgress, "resolve the conflicts and continue first")
+	}
+	if !pending.concluded(ctx, runner) {
+		service.forget(repositoryID)
+		return domain.Outcome{}, failures.New(failures.KindInvalidInput, "the merge was aborted, so nothing more was done and the branch was kept")
 	}
 	return service.run(ctx, repositoryID, pending.title, pending.commands, false)
 }

@@ -24,7 +24,8 @@ type Git interface {
 
 // Safety keeps what a hard reset removes.
 type Safety interface {
-	Snapshot(ctx context.Context, repositoryID string, title string) (string, error)
+	SnapshotReset(ctx context.Context, repositoryID string, title string) (string, error)
+	Seal(ctx context.Context, id string)
 }
 
 // Service is the frontend facade of integration.
@@ -500,9 +501,11 @@ func (service *Service) Reset(ctx context.Context, repositoryID string, commit s
 		Commands: []domain.PlannedCommand{{Arguments: []string{"reset", "--" + mode, commit}, Destructive: mode == "hard"}},
 	}
 	if mode == "hard" && !preview {
-		if _, err := service.safety.Snapshot(ctx, repositoryID, "Before a hard reset to "+short(commit)); err != nil {
+		entry, err := service.safety.SnapshotReset(ctx, repositoryID, "Before a hard reset to "+short(commit))
+		if err != nil {
 			return domain.Outcome{}, err
 		}
+		defer service.safety.Seal(ctx, entry)
 	}
 	return service.git.Submit(ctx, request, preview)
 }

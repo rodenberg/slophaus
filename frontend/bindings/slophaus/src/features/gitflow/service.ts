@@ -43,7 +43,8 @@ export function Initialize(repositoryID: string, configuration: domain$0.GitFlow
 }
 
 /**
- * Pending returns the title of a finish that waits for Resume, or "".
+ * Pending returns the title of a finish that waits for Resume, or "". A
+ * finish whose merge was aborted is forgotten.
  */
 export function Pending(repositoryID: string): $CancellablePromise<string> {
     return $Call.ByID(606654872, repositoryID);

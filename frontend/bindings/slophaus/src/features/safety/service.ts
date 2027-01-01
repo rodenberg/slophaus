@@ -15,7 +15,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as domain$0 from "../../domain/models.js";
 
 /**
- * Discard forgets an entry and its private reference.
+ * Discard forgets an entry and its private references.
  */
 export function Discard(id: string): $CancellablePromise<void> {
     return $Call.ByID(760158455, id);
@@ -51,18 +51,37 @@ export function Record(repositoryID: string, kind: string, name: string, object:
 }
 
 /**
- * Snapshot makes a safety stash of the working copy and the index with
- * `git stash create`, kept under a private reference. A clean working copy
- * gives no stash and no error. When the stash cannot be made the action must
- * stop, so the error is returned.
+ * Seal records what the action after a snapshot left behind. An action that
+ * changed nothing, such as one git refused, leaves nothing to undo, so its
+ * entry is dropped.
  */
-export function Snapshot(repositoryID: string, title: string): $CancellablePromise<string> {
-    return $Call.ByID(240167739, repositoryID, title);
+export function Seal(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4253465226, id);
 }
 
 /**
- * Undo restores an entry: reapplies a safety stash, recreates a branch or a
- * tag, or stores a dropped stash again.
+ * Snapshot makes a safety stash of the working copy and the index with
+ * `git stash create`, kept under a private reference, and returns the
+ * identifier of its entry. Untracked files are only in it when named. A clean
+ * working copy gives no entry and no error. When the stash cannot be made the
+ * action must stop, so the error is returned.
+ */
+export function Snapshot(repositoryID: string, title: string, ...untracked: string[]): $CancellablePromise<string> {
+    return $Call.ByID(240167739, repositoryID, title, untracked);
+}
+
+/**
+ * SnapshotReset records where the current branch is before a hard reset,
+ * with a safety stash of the working copy when there is something in it.
+ */
+export function SnapshotReset(repositoryID: string, title: string): $CancellablePromise<string> {
+    return $Call.ByID(3627185834, repositoryID, title);
+}
+
+/**
+ * Undo restores an entry: brings back what a discard removed, moves a branch
+ * back after a hard reset, recreates a branch or a tag, or stores a dropped
+ * stash again. It never overwrites newer changes.
  */
 export function Undo(id: string): $CancellablePromise<domain$0.Outcome> {
     return $Call.ByID(3857345029, id);

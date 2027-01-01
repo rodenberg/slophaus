@@ -178,6 +178,9 @@ func (service *Service) RenameBranch(ctx context.Context, repositoryID string, o
 	if err := validName(ctx, runner, newName); err != nil {
 		return domain.Outcome{}, err
 	}
+	if newName == oldName {
+		return domain.Outcome{}, failures.New(failures.KindInvalidInput, "the branch is already named "+newName)
+	}
 	references, err := service.List(ctx, repositoryID)
 	if err != nil {
 		return domain.Outcome{}, err
@@ -189,12 +192,16 @@ func (service *Service) RenameBranch(ctx context.Context, repositoryID string, o
 	commands := []domain.PlannedCommand{{Arguments: []string{"branch", "--move", oldName, newName}}}
 	if onRemote && branch.Upstream != "" {
 		remote, remoteBranch, _ := strings.Cut(branch.Upstream, "/")
-		if service.IsProtected(repositoryID, remoteBranch) {
-			return domain.Outcome{}, failures.New(failures.KindProtectedBranch, remoteBranch+" is protected and cannot be deleted on "+remote)
+		// A remote branch that already has the new name stays as it is: to
+		// push and then delete it would remove it from the remote.
+		if remoteBranch != newName {
+			if service.IsProtected(repositoryID, remoteBranch) {
+				return domain.Outcome{}, failures.New(failures.KindProtectedBranch, remoteBranch+" is protected and cannot be deleted on "+remote)
+			}
+			commands = append(commands,
+				domain.PlannedCommand{Arguments: []string{"push", "--set-upstream", remote, newName}, Network: true},
+				domain.PlannedCommand{Arguments: []string{"push", remote, "--delete", remoteBranch}, Network: true, Destructive: true})
 		}
-		commands = append(commands,
-			domain.PlannedCommand{Arguments: []string{"push", "--set-upstream", remote, newName}, Network: true},
-			domain.PlannedCommand{Arguments: []string{"push", remote, "--delete", remoteBranch}, Network: true, Destructive: true})
 	}
 	return service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "branch", Title: "Rename " + oldName + " to " + newName, Commands: commands,
@@ -266,17 +273,30 @@ func (service *Service) DeleteBranch(ctx context.Context, repositoryID string, o
 	if len(commands) == 0 {
 		return domain.Outcome{}, failures.New(failures.KindInvalidInput, "nothing to delete")
 	}
-	if !preview {
-		if found {
-			_ = service.safety.Record(repositoryID, domain.SafetyBranch, options.Name, branch.Commit)
-		} else if remoteBranch, ok := find(references, domain.ReferenceKindRemote, options.Name); ok {
-			_ = service.safety.Record(repositoryID, domain.SafetyBranch, options.Name, remoteBranch.Commit)
-		}
-	}
-	return service.git.Submit(ctx, domain.OperationRequest{
+	outcome, err := service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "branch", Title: "Delete " + options.Name, Commands: commands,
 		Changes: []string{domain.PartReferences},
 	}, preview)
+	if !preview {
+		// Only what is really gone can be undone: git may have refused.
+		name, kind := "refs/heads/"+options.Name, domain.ReferenceKindLocal
+		if !found {
+			name, kind = "refs/remotes/"+options.Name, domain.ReferenceKindRemote
+		}
+		if deleted, ok := find(references, kind, options.Name); ok && !service.exists(ctx, repositoryID, name) {
+			_ = service.safety.Record(repositoryID, domain.SafetyBranch, options.Name, deleted.Commit)
+		}
+	}
+	return outcome, err
+}
+
+func (service *Service) exists(ctx context.Context, repositoryID string, reference string) bool {
+	runner, err := service.git.Reader(repositoryID)
+	if err != nil {
+		return true
+	}
+	_, err = runner.Run(ctx, "show-ref", "--verify", "--quiet", reference)
+	return err == nil
 }
 
 // SetUpstream makes a local branch track a remote branch; empty removes it.
@@ -392,12 +412,20 @@ func (service *Service) DeleteTag(ctx context.Context, repositoryID string, name
 	if remote != "" {
 		commands = append(commands, domain.PlannedCommand{Arguments: []string{"push", remote, "--delete", "refs/tags/" + name}, Network: true, Destructive: true})
 	}
-	if found && !preview {
-		_ = service.safety.Record(repositoryID, domain.SafetyTag, name, tag.Commit)
+	object := tag.Commit
+	if runner, err := service.git.Reader(repositoryID); err == nil && found {
+		// The object of an annotated tag holds its message; the commit does not.
+		if output, err := runner.Run(ctx, "rev-parse", "--verify", "--quiet", "refs/tags/"+name); err == nil {
+			object = strings.TrimSpace(output)
+		}
 	}
-	return service.git.Submit(ctx, domain.OperationRequest{
+	outcome, err := service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "tag", Title: "Delete tag " + name, Commands: commands, Changes: []string{domain.PartReferences},
 	}, preview)
+	if found && !preview && !service.exists(ctx, repositoryID, "refs/tags/"+name) {
+		_ = service.safety.Record(repositoryID, domain.SafetyTag, name, object)
+	}
+	return outcome, err
 }
 
 // PushTags pushes one tag, or all tags when name is empty.

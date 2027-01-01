@@ -28,7 +28,8 @@ export function Commit(repositoryID: string, options: $models.CommitOptions, pre
 
 /**
  * Discard removes a hunk, or lines of it, of the unstaged diff from the
- * file on disk, after a safety stash.
+ * file on disk, after a safety stash. The one hunk of an untracked file is
+ * the whole file, so it is discarded as a file.
  */
 export function Discard(repositoryID: string, patch: $models.LinePatch): $CancellablePromise<void> {
     return $Call.ByID(2332917259, repositoryID, patch);

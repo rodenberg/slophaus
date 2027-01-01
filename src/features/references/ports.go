@@ -24,5 +24,5 @@ type Settings interface {
 // Safety records what a destructive action removed, so it can be undone.
 type Safety interface {
 	Record(repositoryID string, kind string, name string, object string) error
-	Snapshot(ctx context.Context, repositoryID string, title string) (string, error)
+	Snapshot(ctx context.Context, repositoryID string, title string, untracked ...string) (string, error)
 }

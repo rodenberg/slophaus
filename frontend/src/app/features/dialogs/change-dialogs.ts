@@ -206,10 +206,11 @@ export class DiscardDialog {
 
   protected async discard(): Promise<void> {
     this.dialogs.close();
-    const outcome = await this.operations.runOutcome('Discard', () =>
-      WorkingCopyService.DiscardFiles(this.dialog().repositoryId, [...this.chosen()], false),
+    const id = this.dialog().repositoryId;
+    const paths = [...this.chosen()];
+    await this.actions.runUndoable(id, 'Discard', 'Discarded changes', () =>
+      WorkingCopyService.DiscardFiles(id, paths, false),
     );
-    if (outcome) this.actions.offerUndo('Discarded changes');
   }
 }
 

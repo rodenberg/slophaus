@@ -106,7 +106,7 @@ func SaveArguments(options SaveOptions) []string {
 		arguments = append(arguments, "--message", message)
 	}
 	if len(options.Paths) > 0 {
-		arguments = append(append(arguments, "--"), options.Paths...)
+		arguments = append(append(arguments, "--"), gitcommand.LiteralPaths(options.Paths)...)
 	}
 	return arguments
 }
@@ -221,7 +221,7 @@ func (service *Service) ApplyFile(ctx context.Context, repositoryID string, inde
 	}
 	return service.git.Submit(ctx, domain.OperationRequest{
 		RepositoryID: repositoryID, Kind: "stash", Title: "Apply " + path + " from " + name(index),
-		Commands: []domain.PlannedCommand{{Arguments: []string{"restore", "--source=" + source, "--worktree", "--", path}}},
+		Commands: []domain.PlannedCommand{{Arguments: []string{"restore", "--source=" + source, "--worktree", "--", gitcommand.LiteralPath(path)}}},
 		Changes:  []string{domain.PartWorkingCopy},
 	}, false)
 }

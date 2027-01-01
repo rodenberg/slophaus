@@ -30,6 +30,9 @@ type ChangeWatcher struct {
 
 	mutex    sync.Mutex
 	watching map[string]*watch
+	// known is the last fingerprint of each watched repository. It outlives a
+	// change of pace, so what happened between two polls is still announced.
+	known map[string]map[string]string
 }
 
 type watch struct {
@@ -40,15 +43,19 @@ type watch struct {
 // NewChangeWatcher returns a watcher publishing on the bus. The interval of
 // the repository in front comes from the settings.
 func NewChangeWatcher(publisher eventbus.Publisher, interval func() time.Duration) *ChangeWatcher {
-	return &ChangeWatcher{publisher: publisher, interval: interval, watching: map[string]*watch{}}
+	return &ChangeWatcher{publisher: publisher, interval: interval, watching: map[string]*watch{}, known: map[string]map[string]string{}}
 }
 
-// Watch starts watching, replacing an earlier watch of the repository.
+// Watch starts watching, replacing an earlier watch of the repository. A
+// repository that was already watched is checked at once, against what the
+// earlier watch last saw.
 func (watcher *ChangeWatcher) Watch(repositoryID string, runner *gitcommand.Runner, foreground bool) {
-	watcher.Unwatch(repositoryID)
 	ctx, cancel := context.WithCancel(context.Background())
 	current := &watch{cancel: cancel, now: make(chan struct{}, 1)}
 	watcher.mutex.Lock()
+	if earlier, found := watcher.watching[repositoryID]; found {
+		earlier.cancel()
+	}
 	watcher.watching[repositoryID] = current
 	watcher.mutex.Unlock()
 	interval := backgroundInterval
@@ -58,7 +65,7 @@ func (watcher *ChangeWatcher) Watch(repositoryID string, runner *gitcommand.Runn
 			interval = configured
 		}
 	}
-	go watcher.poll(ctx, repositoryID, runner, interval, current.now)
+	go watcher.poll(ctx, repositoryID, runner, interval, current)
 }
 
 // Unwatch stops watching a repository.
@@ -69,6 +76,7 @@ func (watcher *ChangeWatcher) Unwatch(repositoryID string) {
 		current.cancel()
 		delete(watcher.watching, repositoryID)
 	}
+	delete(watcher.known, repositoryID)
 }
 
 // CheckNow asks a watched repository to be checked at once.
@@ -93,32 +101,46 @@ func (watcher *ChangeWatcher) Stop() {
 	}
 }
 
-func (watcher *ChangeWatcher) poll(ctx context.Context, repositoryID string, runner *gitcommand.Runner, interval time.Duration, now <-chan struct{}) {
+func (watcher *ChangeWatcher) poll(ctx context.Context, repositoryID string, runner *gitcommand.Runner, interval time.Duration, own *watch) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	previous := Fingerprint(ctx, runner)
 	for {
+		parts, active := watcher.compare(repositoryID, own, Fingerprint(ctx, runner))
+		if !active {
+			return
+		}
+		if len(parts) > 0 {
+			watcher.publisher.Publish(domain.EventRepositoryChanged, domain.RepositoryChangedEvent{RepositoryID: repositoryID, Parts: parts})
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-		case <-now:
+		case <-own.now:
 		}
-		current := Fingerprint(ctx, runner)
-		if ctx.Err() != nil {
-			return
-		}
-		parts := []string{}
+	}
+}
+
+// compare keeps a fingerprint and returns the parts that differ from the one
+// before. The first fingerprint of a repository differs in nothing. A watch
+// that was replaced or stopped keeps nothing and is no longer active.
+func (watcher *ChangeWatcher) compare(repositoryID string, own *watch, current map[string]string) ([]string, bool) {
+	watcher.mutex.Lock()
+	defer watcher.mutex.Unlock()
+	if watcher.watching[repositoryID] != own {
+		return nil, false
+	}
+	previous, found := watcher.known[repositoryID]
+	watcher.known[repositoryID] = current
+	parts := []string{}
+	if found {
 		for part, value := range current {
 			if previous[part] != value {
 				parts = append(parts, part)
 			}
 		}
-		previous = current
-		if len(parts) > 0 {
-			watcher.publisher.Publish(domain.EventRepositoryChanged, domain.RepositoryChangedEvent{RepositoryID: repositoryID, Parts: parts})
-		}
 	}
+	return parts, true
 }
 
 // Fingerprint summarises each part of a repository: the working copy (the

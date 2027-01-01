@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { SettingsStore } from '@core/settings/settings-store';
@@ -110,5 +110,28 @@ describe('CommitBox', () => {
     await settle(REQUEST_DELAY * 2);
     expect(writing()).toBe(false);
     expect(generated).toBe(0);
+  });
+
+  it('keeps Amend and the other boxes with the repository they were ticked for', async () => {
+    const box = fixture.componentInstance as unknown as {
+      amend: WritableSignal<boolean>;
+      skipHooks: WritableSignal<boolean>;
+      message: WritableSignal<string>;
+      edit(value: string): void;
+    };
+    box.edit('for the first');
+    box.amend.set(true);
+    box.skipHooks.set(true);
+
+    fixture.componentRef.setInput('session', new RepositorySession('other'));
+    await settle(10);
+    expect(box.amend()).toBe(false);
+    expect(box.skipHooks()).toBe(false);
+    expect(box.message()).toBe('');
+
+    fixture.componentRef.setInput('session', session);
+    await settle(10);
+    expect(box.amend()).toBe(true);
+    expect(box.message()).toBe('for the first');
   });
 });

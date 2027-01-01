@@ -49,7 +49,7 @@ func (service *Service) Create(ctx context.Context, repositoryID string, source 
 		}
 	}
 	if len(paths) > 0 {
-		arguments = append(append(arguments, "--"), paths...)
+		arguments = append(append(arguments, "--"), gitcommand.LiteralPaths(paths)...)
 	}
 	output, err := runner.Run(ctx, arguments...)
 	if err != nil {

@@ -36,6 +36,12 @@ const SCAN_DELAY = 300;
 const GENERATE_DELAY = 1200;
 const PUSH_SETTING = 'synchronization.pushAfterCommit';
 
+interface CommitChoices {
+  amend: boolean;
+  signOff: boolean;
+  skipHooks: boolean;
+}
+
 /**
  * The commit box (section 6.7): message, author, a length counter marked at
  * 50 and 72, recent messages, the template, options, and a button that says
@@ -63,6 +69,10 @@ export class CommitBox {
   protected readonly identity = signal<Identity | undefined>(undefined);
   protected readonly busy = signal(false);
   private readonly drafts = new Map<string, string>();
+  /** The boxes ticked for each repository: an amend meant for one must not
+   * rewrite the last commit of another. */
+  private readonly choices = new Map<string, CommitChoices>();
+  private shown: string | undefined;
   /** Whether "Push" starts checked: the repository's override, else the global setting. */
   private readonly pushByDefault = signal(false);
   /** Probable secrets in the staged changes; undefined when there are none. */
@@ -156,7 +166,7 @@ export class CommitBox {
     effect(() => {
       const id = this.session().repositoryId;
       void WorkingCopyService.Identity(id).then((identity) => this.identity.set(identity));
-      untracked(() => this.message.set(this.drafts.get(id) ?? ''));
+      untracked(() => this.show(id));
     });
     // The push default follows the settings, also when they change while the
     // box is open; a repository can override the global choice.
@@ -197,12 +207,32 @@ export class CommitBox {
   }
 
   private async scan(): Promise<Report | undefined> {
-    const report = await SecretScanService.ScanStaged(this.session().repositoryId).catch(
-      () => undefined,
-    );
+    return this.scanRepository(this.session().repositoryId);
+  }
+
+  private async scanRepository(id: string): Promise<Report | undefined> {
+    const report = await SecretScanService.ScanStaged(id).catch(() => undefined);
     const found = report && (report.findings?.length ?? 0) > 0 ? report : undefined;
-    this.secrets.set(found);
+    if (this.shown === id) this.secrets.set(found);
     return found;
+  }
+
+  /** Puts the draft and the ticked boxes of a repository in the box. */
+  private show(id: string): void {
+    if (this.shown === id) return;
+    if (this.shown !== undefined) {
+      this.choices.set(this.shown, {
+        amend: this.amend(),
+        signOff: this.signOff(),
+        skipHooks: this.skipHooks(),
+      });
+    }
+    this.shown = id;
+    const choices = this.choices.get(id);
+    this.amend.set(choices?.amend ?? false);
+    this.signOff.set(choices?.signOff ?? false);
+    this.skipHooks.set(choices?.skipHooks ?? false);
+    this.message.set(this.drafts.get(id) ?? '');
   }
 
   protected edit(value: string): void {
@@ -320,8 +350,9 @@ export class CommitBox {
           'The last commit is on a remote. Amending it means a force push later.',
         );
       }
-      if (!this.message().trim()) {
-        this.edit((await WorkingCopyService.LastCommitMessage(id).catch(() => '')) ?? '');
+      if (this.shown === id && !this.message().trim()) {
+        const last = await WorkingCopyService.LastCommitMessage(id).catch(() => '');
+        if (this.shown === id) this.edit(last ?? '');
       }
     }
   }
@@ -340,12 +371,20 @@ export class CommitBox {
     this.cancelGeneration();
     const id = this.session().repositoryId;
     const branch = this.branch();
+    // Read now: another repository may be in front once the questions below
+    // are answered and the commit is made.
+    const session = this.session();
+    const message = this.message();
+    const amend = this.amend();
+    const signOff = this.signOff();
+    const skipHooks = this.skipHooks();
+    const push = this.push();
     // Asked once per stay on a protected branch: later commits there go
     // straight through until the repository is on another branch.
     if (
       branch &&
-      !this.amend() &&
-      this.session().confirmedProtectedBranch() !== branch &&
+      !amend &&
+      session.confirmedProtectedBranch() !== branch &&
       (await ReferencesService.IsProtected(id, branch))
     ) {
       const confirmed = await this.dialogs.confirm({
@@ -354,10 +393,10 @@ export class CommitBox {
         confirm: 'Commit anyway',
       });
       if (!confirmed) return;
-      this.session().confirmedProtectedBranch.set(branch);
+      session.confirmedProtectedBranch.set(branch);
     }
     if (this.settings.get('commit.scanForSecrets') !== 'false' && this.stagedCount() > 0) {
-      const report = await this.scan();
+      const report = await this.scanRepository(id);
       if (report) {
         const findings = report.findings ?? [];
         const confirmed = await this.dialogs.confirm({
@@ -380,10 +419,10 @@ export class CommitBox {
       WorkingCopyService.Commit(
         id,
         {
-          message: this.message(),
-          amend: this.amend(),
-          signOff: this.signOff(),
-          skipHooks: this.skipHooks(),
+          message,
+          amend,
+          signOff,
+          skipHooks,
           sign: '',
           author: '',
           date: '',
@@ -397,10 +436,14 @@ export class CommitBox {
     if (!outcome) return;
     this.generated.delete(id);
     this.generatedFor.delete(id);
-    this.edit('');
-    this.amend.set(false);
-    const push = this.push();
-    this.push.set(this.pushByDefault());
+    if (this.shown === id) {
+      this.edit('');
+      this.amend.set(false);
+      this.push.set(this.pushByDefault());
+    } else {
+      this.drafts.delete(id);
+      this.choices.delete(id);
+    }
     if (push) {
       await this.operations.runOutcome('Push', () => SynchronizationService.PushCurrent(id));
     }

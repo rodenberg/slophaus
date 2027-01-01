@@ -321,6 +321,7 @@ export class RebaseDialog {
 }
 
 const ACTIONS = ['pick', 'reword', 'edit', 'squash', 'fixup', 'drop'];
+const MAXIMUM_MESSAGE_ROWS = 8;
 const ACTION_KEYS: Record<string, string> = {
   p: 'pick',
   r: 'reword',
@@ -372,8 +373,9 @@ const ACTION_KEYS: Record<string, string> = {
             </select>
             <span class="hash">{{ shortHash(step.hash) }}</span>
             @if (step.action === 'reword' || step.action === 'squash') {
-              <input
-                class="text-input message"
+              <textarea
+                class="text-area message"
+                [rows]="messageRows(step.message)"
                 [ngModel]="step.message"
                 (ngModelChange)="setMessage(index, $event)"
                 [placeholder]="
@@ -381,7 +383,7 @@ const ACTION_KEYS: Record<string, string> = {
                     ? 'Combined message (empty: git combines them)'
                     : 'New message'
                 "
-              />
+              ></textarea>
             } @else {
               <span class="subject">{{ step.subject }}</span>
             }
@@ -440,7 +442,7 @@ const ACTION_KEYS: Record<string, string> = {
       display: flex;
       align-items: center;
       gap: 8px;
-      height: 34px;
+      min-height: 34px;
       padding: 0 8px;
       border-radius: var(--radius-sm);
     }
@@ -488,7 +490,10 @@ const ACTION_KEYS: Record<string, string> = {
     }
     .message {
       flex: 1;
-      height: 26px;
+      min-height: 26px;
+      margin: 4px 0;
+      padding: 3px 8px;
+      resize: none;
     }
     .author {
       width: 120px;
@@ -588,6 +593,11 @@ export class InteractiveRebaseDialog {
     );
   }
 
+  /** A message shows all its lines, up to a point: then it scrolls. */
+  protected messageRows(message: string): number {
+    return Math.min(MAXIMUM_MESSAGE_ROWS, message.trimEnd().split('\n').length);
+  }
+
   protected setMessage(index: number, message: string): void {
     this.steps.set(
       this.steps().map((step, position) => (position === index ? { ...step, message } : step)),
@@ -606,7 +616,7 @@ export class InteractiveRebaseDialog {
 
   protected keydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
     const index = this.selected();
     if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
@@ -937,9 +947,11 @@ export class ResetDialog {
 
   protected async reset(): Promise<void> {
     this.dialogs.close();
-    const outcome = await this.operations.runOutcome('Reset', () =>
-      IntegrationService.Reset(this.dialog().repositoryId, this.commit(), this.mode(), false),
+    const id = this.dialog().repositoryId;
+    const commit = this.commit();
+    const mode = this.mode();
+    await this.actions.runUndoable(id, 'Reset', 'Hard reset', () =>
+      IntegrationService.Reset(id, commit, mode, false),
     );
-    if (outcome && this.mode() === 'hard') this.actions.offerUndo('Hard reset');
   }
 }

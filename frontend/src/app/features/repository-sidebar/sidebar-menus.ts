@@ -228,10 +228,9 @@ export class SidebarMenus {
             danger: true,
           });
           if (confirmed) {
-            await this.operations.runOutcome('Delete tag', () =>
+            await this.actions.runUndoable(id, 'Delete tag', `Deleted ${tag.name}`, () =>
               ReferencesService.DeleteTag(id, tag.name, '', false),
             );
-            this.actions.offerUndo(`Deleted ${tag.name}`);
           }
         },
       },
@@ -369,10 +368,9 @@ export class SidebarMenus {
             danger: true,
           });
           if (confirmed) {
-            await this.operations.runOutcome('Delete stash', () =>
+            await this.actions.runUndoable(id, 'Delete stash', 'Deleted a stash', () =>
               StashesService.Drop(id, stash.index),
             );
-            this.actions.offerUndo('Deleted a stash');
           }
         },
       },

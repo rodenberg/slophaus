@@ -253,22 +253,23 @@ export class DeleteBranchDialog {
   }
 
   protected async delete(): Promise<void> {
-    const outcome = await this.operations.runOutcome('Delete branch', () =>
+    const id = this.dialog().repositoryId;
+    const name = this.name();
+    const call = () =>
       ReferencesService.DeleteBranch(
-        this.dialog().repositoryId,
+        id,
         {
-          name: this.name(),
+          name,
           local: this.local,
           remote: this.remote,
           force: this.force || this.unmerged().length > 0,
         },
         false,
-      ),
-    );
-    if (outcome) {
-      this.dialogs.close();
-      if (this.local) this.actions.offerUndo(`Deleted ${this.name()}`);
-    }
+      );
+    const outcome = this.local
+      ? await this.actions.runUndoable(id, 'Delete branch', `Deleted ${name}`, call)
+      : await this.operations.runOutcome('Delete branch', call);
+    if (outcome) this.dialogs.close();
   }
 }
 
@@ -303,12 +304,7 @@ export class DeleteBranchDialog {
       <ng-container dialog-footer>
         <span class="footer-note">{{ plan.problem() }}</span>
         <button type="button" class="button" (click)="dialogs.close()">Cancel</button>
-        <button
-          type="button"
-          class="button primary"
-          [disabled]="!name().trim() || name() === oldName()"
-          (click)="rename()"
-        >
+        <button type="button" class="button primary" [disabled]="!ready()" (click)="rename()">
           Rename
         </button>
       </ng-container>
@@ -330,8 +326,11 @@ export class RenameBranchDialog {
   protected readonly upstream = computed(() => String(this.dialog().data['upstream'] ?? ''));
   protected readonly name = signal('');
   protected readonly onRemote = signal(false);
+  protected readonly ready = computed(
+    () => !!this.name().trim() && this.name().trim() !== this.oldName(),
+  );
   protected readonly plan = plannedCommands(() =>
-    this.name().trim() && this.name() !== this.oldName()
+    this.ready()
       ? ReferencesService.RenameBranch(
           this.dialog().repositoryId,
           this.oldName(),
@@ -347,6 +346,7 @@ export class RenameBranchDialog {
   }
 
   protected async rename(): Promise<void> {
+    if (!this.ready()) return;
     const outcome = await this.operations.runOutcome('Rename branch', () =>
       ReferencesService.RenameBranch(
         this.dialog().repositoryId,
@@ -397,21 +397,16 @@ export class CheckoutDialog {
   protected readonly message = computed(() => String(this.dialog().data['message'] ?? ''));
 
   protected async run(localChanges: string): Promise<void> {
-    const outcome = await this.operations.runOutcome('Checkout', () =>
-      ReferencesService.Checkout(
-        this.dialog().repositoryId,
-        {
-          reference: this.reference(),
-          localChanges,
-          track: !!this.dialog().data['track'],
-        },
-        false,
-      ),
+    const id = this.dialog().repositoryId;
+    const options = {
+      reference: this.reference(),
+      localChanges,
+      track: !!this.dialog().data['track'],
+    };
+    const outcome = await this.actions.runUndoable(id, 'Checkout', 'Discarded local changes', () =>
+      ReferencesService.Checkout(id, options, false),
     );
-    if (outcome) {
-      this.dialogs.close();
-      if (localChanges === 'discard') this.actions.offerUndo('Discarded local changes');
-    }
+    if (outcome) this.dialogs.close();
   }
 }
 

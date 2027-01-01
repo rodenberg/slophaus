@@ -507,20 +507,31 @@ export class RepositoryActions {
     }
   }
 
-  /** After a destructive action: a toast with an Undo button. */
-  offerUndo(title: string): void {
-    const id = this.id;
-    void SafetyService.Latest(id).then((entry) => {
-      if (!entry?.id) {
-        return;
-      }
+  /**
+   * Runs a destructive action and shows a toast with an Undo button when the
+   * action kept a safety copy. An older copy is never offered: undoing it
+   * would bring back something else.
+   */
+  async runUndoable<T>(
+    repositoryId: string,
+    operation: string,
+    title: string,
+    call: () => Promise<T>,
+  ): Promise<T | undefined> {
+    const latest = () => SafetyService.Latest(repositoryId).catch(() => undefined);
+    const before = await latest();
+    const result = await this.operations.run(operation, call);
+    if (result === undefined) return undefined;
+    const entry = await latest();
+    if (entry?.id && entry.id !== before?.id) {
       this.operations.notify('info', title, 'Kept a safety copy.', {
         action: {
           label: 'Undo',
           run: () => void this.operations.runOutcome('Undo', () => SafetyService.Undo(entry.id)),
         },
       });
-    });
+    }
+    return result;
   }
 
   async undoLatest(): Promise<void> {

@@ -96,6 +96,7 @@ type SafetyEntry struct {
 // Safety entry kinds.
 const (
 	SafetyStash     = "stash"
+	SafetyReset     = "reset"
 	SafetyBranch    = "branch"
 	SafetyTag       = "tag"
 	SafetyStashDrop = "stash_drop"
