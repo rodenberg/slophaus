@@ -30,6 +30,9 @@ const (
 	delphiAddress = "http://127.0.0.1:8100"
 	// folderHeader tells Delphi which folder a persona works in.
 	folderHeader = "X-Delphi-Folder"
+	// directHeader tells Delphi to pass the request straight to the model,
+	// without evaluating its prompt actions first.
+	directHeader = "X-Delphi-Direct"
 	// noFolder is how Delphi refuses a folder for a persona without tools.
 	noFolder = "A folder only works with a persona that uses tools"
 )
@@ -175,6 +178,9 @@ func (service *Service) call(ctx context.Context, method string, path string, fo
 		return fmt.Errorf("building the request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
+	if service.preferences.Get(providerSetting) == delphi {
+		request.Header.Set(directHeader, "true")
+	}
 	if folder != "" && local {
 		request.Header.Set(folderHeader, folder)
 	}

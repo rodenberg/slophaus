@@ -42,6 +42,9 @@ func server(t *testing.T, reply string, asked *string, authorization *string) *h
 		body, _ := io.ReadAll(request.Body)
 		*asked = string(body)
 		*authorization = request.Header.Get("Authorization")
+		if direct := request.Header.Get(directHeader); direct != "" {
+			t.Errorf("%s = %q was sent to a server that is not Delphi", directHeader, direct)
+		}
 		_ = json.NewEncoder(writer).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": reply}}},
 		})
@@ -119,8 +122,8 @@ func TestGenerateNeedsAModelAndStagedChanges(t *testing.T) {
 	}
 }
 
-// Delphi's personas are listed alone, get the repository as their folder, and
-// are asked again without it when they take none.
+// Delphi's personas are listed alone, are asked directly, get the repository as
+// their folder, and are asked again without it when they take none.
 func TestDelphiPersonas(t *testing.T) {
 	gittest.Isolate(t)
 	directory := gittest.NewRepository(t)
@@ -132,6 +135,9 @@ func TestDelphiPersonas(t *testing.T) {
 		if request.URL.Path == "/v1/models" {
 			_, _ = io.WriteString(writer, `{"data":[{"id":"writer","owned_by":"delphi"},{"id":"ollama/x","owned_by":"ollama"}]}`)
 			return
+		}
+		if direct := request.Header.Get(directHeader); direct != "true" {
+			t.Errorf("%s = %q, want true", directHeader, direct)
 		}
 		folder := request.Header.Get(folderHeader)
 		folders = append(folders, folder)

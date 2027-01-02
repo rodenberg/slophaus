@@ -44,6 +44,8 @@ Slophaus can draft the commit message with a [Delphi](../delphi) persona or anot
 
 A Delphi persona that uses tools is given the repository folder, as in Dossier, and reads it with the access Delphi gives it. It can then read files that are not staged, `.env` files included, and with edit access it can change files. This works only when Delphi is on this computer. A persona on another computer (such as `http://studio.local:8100/p/sauron/v1`) cannot read this computer's folders, so it is sent the diff alone, like a model without tools. A persona without tools sees only what is listed below.
 
+Requests to Delphi carry `X-Delphi-Direct: true`, so Delphi skips its prompt actions and passes them straight to the persona.
+
 The **Generate** button above the commit options then writes a message for the staged changes (with Amend checked, for the last commit and what is staged). It asks before replacing text you wrote. Until a model is configured, the button is disabled.
 
 "Generate a commit message automatically" (Settings, Commit; off by default) does the same whenever the staged changes change, as long as the box is empty or still holds a generated message.
